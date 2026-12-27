@@ -20,7 +20,10 @@ data class AppOverrideEntity(
     val isBuiltIn: Boolean,
     val enabled: Boolean,
     val channel: String = "STABLE",
-    val assetFilterRegex: String = ""
+    val assetFilterRegex: String = "",
+    val category: String = "CUSTOM",
+    val altPackageNamesCsv: String = "",
+    val localApkHint: String = ""
 )
 
 @Entity(tableName = "cached_releases")

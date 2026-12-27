@@ -54,6 +54,7 @@ class SettingsRepositoryImpl @Inject constructor(
         val PAT_PRESENT_MARKER = booleanPreferencesKey("pat_present_marker")
         val LAST_RELEASE_CHECK_MS = longPreferencesKey("last_release_check_ms")
         val WATCH_ADB_ADDRESS = stringPreferencesKey("watch_adb_address")
+        val GITHUB_DISCOVER_OWNER = stringPreferencesKey("github_discover_owner")
     }
 
     override fun observeSettings(): Flow<AppSettings> =
@@ -161,6 +162,10 @@ class SettingsRepositoryImpl @Inject constructor(
         context.lensHubDataStore.edit { it[Keys.WATCH_ADB_ADDRESS] = address.trim() }
     }
 
+    override suspend fun setGitHubDiscoverOwner(owner: String) {
+        context.lensHubDataStore.edit { it[Keys.GITHUB_DISCOVER_OWNER] = owner.trim().ifBlank { "Darren7218" } }
+    }
+
     override suspend fun setLastReleaseCheckMs(epochMs: Long) {
         context.lensHubDataStore.edit { it[Keys.LAST_RELEASE_CHECK_MS] = epochMs }
     }
@@ -208,6 +213,7 @@ class SettingsRepositoryImpl @Inject constructor(
         hasGitHubPat = (this[Keys.PAT_PRESENT_MARKER] ?: false) || secretStore.hasSecret(PAT_KEY),
         lastReleaseCheckMs = this[Keys.LAST_RELEASE_CHECK_MS] ?: 0L,
         watchAdbAddress = this[Keys.WATCH_ADB_ADDRESS] ?: "192.168.1.50:5555",
+        githubDiscoverOwner = this[Keys.GITHUB_DISCOVER_OWNER] ?: "Darren7218",
         deviceAbis = Build.SUPPORTED_ABIS.toList()
     )
 

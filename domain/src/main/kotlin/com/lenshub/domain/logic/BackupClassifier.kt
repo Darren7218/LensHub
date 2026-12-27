@@ -226,6 +226,7 @@ object BackupClassifier {
         var hasDataJson = false
         var receiptCount = 0
         var attachmentCount = 0
+        val legadoMarkers = mutableSetOf<String>()
         var totalExpanded = 0L
         val seenEntries = mutableSetOf<String>()
 
@@ -286,6 +287,10 @@ object BackupClassifier {
                                 totalExpanded += drainAndCount(zis, MAX_ZIP_STREAM_BYTES - totalExpanded)
                                 attachmentCount++
                             }
+                            name.substringAfterLast('/') in LEGADO_BACKUP_MARKERS -> {
+                                totalExpanded += drainAndCount(zis, MAX_ZIP_STREAM_BYTES - totalExpanded)
+                                legadoMarkers.add(name.substringAfterLast('/'))
+                            }
                             else -> {
                                 totalExpanded += drainAndCount(zis, MAX_ZIP_STREAM_BYTES - totalExpanded)
                             }
@@ -340,12 +345,24 @@ object BackupClassifier {
             )
         }
 
+        // Legado fork backup ZIP (bookshelf.json, bookSource.json, readRecord.json, etc.)
+        if (legadoMarkers.isNotEmpty() && (legadoMarkers.size >= 2 || "bookshelf.json" in legadoMarkers || "bookSource.json" in legadoMarkers)) {
+            return BackupInspectionResult(
+                appId = "legado",
+                format = BackupFormatKind.LEGADO,
+                isEncrypted = false,
+                status = BackupValidationStatus.VALID,
+                summary = "Legado backup ZIP (${legadoMarkers.size} section${if (legadoMarkers.size == 1) "" else "s"}: ${legadoMarkers.sorted().take(3).joinToString(", ")})",
+                schemaVersion = "legado-zip"
+            )
+        }
+
         return BackupInspectionResult(
             appId = inferAppIdFromFileName(lowerName),
             format = BackupFormatKind.NONE,
             isEncrypted = false,
             status = BackupValidationStatus.UNSUPPORTED,
-            summary = "ZIP archive does not match a known *Lens backup schema"
+            summary = "ZIP archive does not match a known DarrenHub backup schema"
         )
     }
 
@@ -440,6 +457,7 @@ object BackupClassifier {
         lowerName.contains("deallens") -> "deallens"
         lowerName.contains("careerlens") -> "careerlens"
         lowerName.contains("batterylens") || lowerName.contains("battery-lens") -> "batterylens"
+        lowerName.contains("legado") -> "legado"
         else -> null
     }
 
@@ -513,6 +531,19 @@ object BackupClassifier {
         val hex = md.digest().joinToString("") { "%02x".format(it) }
         return total to hex
     }
+
+    private val LEGADO_BACKUP_MARKERS = setOf(
+        "bookshelf.json",
+        "bookSource.json",
+        "bookGroup.json",
+        "bookMemo.json",
+        "bookmark.json",
+        "highlight.json",
+        "rssSources.json",
+        "replaceRule.json",
+        "readRecord.json",
+        "searchHistory.json"
+    )
 
     private fun JsonElement.primitiveString(): String? = (this as? JsonPrimitive)?.contentOrNull
     private fun JsonElement.primitiveInt(): Int? = (this as? JsonPrimitive)?.intOrNull

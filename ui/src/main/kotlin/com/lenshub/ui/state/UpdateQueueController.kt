@@ -83,7 +83,7 @@ class UpdateQueueController @Inject constructor(
                         val file = dlRes.getOrThrow()
                         val archive = packageInspector.inspectApkArchive(file)
                         val installed = packageInspector.inspectInstalled(item.descriptor)
-                        if (archive == null || !item.descriptor.matchesPackage(archive.packageName)) {
+                        if (archive == null || (item.descriptor.candidatePackageNames.isNotEmpty() && !item.descriptor.matchesPackage(archive.packageName))) {
                             val failed = row.copy(
                                 status = UpdateQueueStatus.FAILED,
                                 errorMessage = "Invalid APK or package mismatch"

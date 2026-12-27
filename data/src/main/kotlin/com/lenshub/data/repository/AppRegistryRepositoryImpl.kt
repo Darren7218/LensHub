@@ -2,6 +2,7 @@ package com.lenshub.data.repository
 
 import com.lenshub.data.db.AppOverrideDao
 import com.lenshub.data.db.AppOverrideEntity
+import com.lenshub.domain.model.AppCategory
 import com.lenshub.domain.model.AppPlatform
 import com.lenshub.domain.model.BackupFormatKind
 import com.lenshub.domain.model.BuiltInSuite
@@ -58,7 +59,10 @@ class AppRegistryRepositoryImpl @Inject constructor(
                     githubRepo = ov.githubRepo,
                     enabled = ov.enabled,
                     channel = runCatching { ReleaseChannel.valueOf(ov.channel) }.getOrDefault(ReleaseChannel.STABLE),
-                    assetFilterRegex = ov.assetFilterRegex
+                    assetFilterRegex = ov.assetFilterRegex,
+                    category = base.category,
+                    altPackageNames = base.altPackageNames,
+                    localApkHint = base.localApkHint
                 )
             } else {
                 base
@@ -85,7 +89,10 @@ class AppRegistryRepositoryImpl @Inject constructor(
         isBuiltIn = isBuiltIn,
         enabled = enabled,
         channel = runCatching { ReleaseChannel.valueOf(channel) }.getOrDefault(ReleaseChannel.STABLE),
-        assetFilterRegex = assetFilterRegex
+        assetFilterRegex = assetFilterRegex,
+        category = runCatching { AppCategory.valueOf(category) }.getOrDefault(AppCategory.CUSTOM),
+        altPackageNames = altPackageNamesCsv.split(',').map { it.trim() }.filter { it.isNotBlank() },
+        localApkHint = localApkHint
     )
 
     private fun LensAppDescriptor.toEntity(isBuiltIn: Boolean): AppOverrideEntity = AppOverrideEntity(
@@ -103,6 +110,9 @@ class AppRegistryRepositoryImpl @Inject constructor(
         isBuiltIn = isBuiltIn,
         enabled = enabled,
         channel = channel.name,
-        assetFilterRegex = assetFilterRegex
+        assetFilterRegex = assetFilterRegex,
+        category = category.name,
+        altPackageNamesCsv = altPackageNames.joinToString(","),
+        localApkHint = localApkHint
     )
 }

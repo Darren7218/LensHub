@@ -6,6 +6,7 @@ import com.lenshub.data.db.CachedReleaseEntity
 import com.lenshub.data.network.FetchReleaseOutcome
 import com.lenshub.data.network.GitHubReleaseClient
 import com.lenshub.domain.model.CachedApkInfo
+import com.lenshub.domain.model.DiscoveredGitHubApp
 import com.lenshub.domain.model.LensAppDescriptor
 import com.lenshub.domain.model.ReleaseAsset
 import com.lenshub.domain.model.ReleaseChannel
@@ -268,6 +269,20 @@ class ReleaseRepositoryImpl @Inject constructor(
                 dest
             }
         }
+
+    override suspend fun discoverGitHubApps(
+        owner: String,
+        existingApps: List<LensAppDescriptor>
+    ): Result<List<DiscoveredGitHubApp>> {
+        val settings = settingsRepository.currentSettings()
+        if (settings.offlineOnlyMode) {
+            return Result.failure(IllegalStateException("Offline-only mode is enabled in Settings."))
+        }
+        val pat = settingsRepository.getGitHubPat()
+        return runCatching {
+            client.discoverReposWithApks(owner, existingApps, pat)
+        }
+    }
 
     private fun sanitizeSegment(raw: String): String =
         raw.replace(Regex("""[^A-Za-z0-9._\-]"""), "_").take(120).ifBlank { "asset.apk" }

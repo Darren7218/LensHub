@@ -25,8 +25,15 @@
         <package android:name="com.darren.batterylens" />
         <package android:name="com.darren.batterylens.preview33" />
         <package android:name="com.example.storagelens" />
+        <package android:name="com.legado.app" />
+        <package android:name="com.legado.app.release" />
+        <package android:name="com.legado.app.debug" />
+        <package android:name="io.legado.app" />
+        <package android:name="io.legado.app.release" />
         <package android:name="com.example.batterycompanion" />
         <package android:name="com.example.lunarcomplication" />
+        <package android:name="com.cinnamoroll.watch8classic" />
+        <package android:name="com.gardevoir.watch8classic" />
         <package android:name="moe.shizuku.privileged.api" />
         <intent>
             <action android:name="com.lenshub.action.EXPORT_BACKUP" />

@@ -61,7 +61,7 @@ class AndroidApkInstaller @Inject constructor(
             )
             return
         }
-        if (!app.matchesPackage(archiveInfo.packageName)) {
+        if (app.candidatePackageNames.isNotEmpty() && !app.matchesPackage(archiveInfo.packageName)) {
             _installState.value = InstallProgressState.Failed(
                 app.id,
                 "Package mismatch: expected ${app.candidatePackageNames.joinToString(" or ")}, got ${archiveInfo.packageName}."

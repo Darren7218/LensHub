@@ -5,9 +5,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
-import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.EnhancedEncryption
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material.icons.filled.SystemUpdateAlt
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -42,7 +42,7 @@ import com.lenshub.ui.state.LensHubUiState
 import com.lenshub.ui.state.LensHubViewModel
 
 enum class HubTab(val label: String, val icon: ImageVector) {
-    SUITE("Suite", Icons.Default.Dashboard),
+    STORE("Store", Icons.Default.Storefront),
     UPDATES("Updates", Icons.Default.SystemUpdateAlt),
     VAULT("Vault", Icons.Default.EnhancedEncryption),
     BRIDGE("Bridge", Icons.AutoMirrored.Filled.ReceiptLong)
@@ -53,12 +53,13 @@ enum class HubTab(val label: String, val icon: ImageVector) {
 fun LensHubAppScaffold(
     state: LensHubUiState,
     viewModel: LensHubViewModel,
-    openTabRequest: Pair<Int, HubTab> = 0 to HubTab.SUITE,
+    openTabRequest: Pair<Int, HubTab> = 0 to HubTab.STORE,
     onPickVaultFolder: () -> Unit,
     onPickMirrorFolder: () -> Unit,
     onRequestCreateBundle: (CharArray) -> Unit,
     onRequestOpenBundle: (CharArray) -> Unit,
     onImportExpenseFile: () -> Unit,
+    onImportLocalApk: (preferredAppId: String?) -> Unit,
     onExportPendingCsv: () -> Unit,
     onExportAuditLog: () -> Unit,
     onExportRecoveryKit: () -> Unit,
@@ -66,7 +67,7 @@ fun LensHubAppScaffold(
     onRequestInstallPermission: () -> Unit,
     onLaunchApp: (String) -> Unit
 ) {
-    var activeTab by remember { mutableStateOf(if (openTabRequest.first > 0) openTabRequest.second else HubTab.SUITE) }
+    var activeTab by remember { mutableStateOf(if (openTabRequest.first > 0) openTabRequest.second else HubTab.STORE) }
     var showSettings by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -89,7 +90,7 @@ fun LensHubAppScaffold(
             TopAppBar(
                 title = {
                     Text(
-                        text = if (showSettings) "Settings" else "LensHub",
+                        text = if (showSettings) "Settings" else "DarrenHub",
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
                     )
                 },
@@ -171,7 +172,7 @@ fun LensHubAppScaffold(
                 )
             } else {
                 when (activeTab) {
-                    HubTab.SUITE -> DashboardScreen(
+                    HubTab.STORE -> DashboardScreen(
                         state = state,
                         onCheckUpdates = viewModel::refreshAllReleases,
                         onScanVault = viewModel::scanVault,
@@ -181,7 +182,13 @@ fun LensHubAppScaffold(
                         onOpenVault = { activeTab = HubTab.VAULT },
                         onOpenBridge = { activeTab = HubTab.BRIDGE },
                         onOpenSettings = { showSettings = true },
-                        onLaunchApp = onLaunchApp
+                        onLaunchApp = onLaunchApp,
+                        onInstallItem = { item -> viewModel.downloadAndInstall(item) },
+                        onPushWatchApk = viewModel::pushWearApkDirectly,
+                        onImportLocalApk = onImportLocalApk,
+                        onDiscoverGitHubApps = viewModel::discoverGitHubApps,
+                        onAddDiscoveredApp = viewModel::addDiscoveredApp,
+                        onClearDiscoveredApps = viewModel::clearDiscoveredApps
                     )
                     HubTab.UPDATES -> UpdatesScreen(
                         state = state,

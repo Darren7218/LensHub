@@ -56,7 +56,8 @@ object DatabaseModule {
             .addMigrations(
                 LensHubDatabase.MIGRATION_1_2,
                 LensHubDatabase.MIGRATION_2_3,
-                LensHubDatabase.MIGRATION_3_4
+                LensHubDatabase.MIGRATION_3_4,
+                LensHubDatabase.MIGRATION_4_5
             )
             .build()
 

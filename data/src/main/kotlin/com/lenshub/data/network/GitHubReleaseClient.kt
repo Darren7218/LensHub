@@ -2,10 +2,16 @@ package com.lenshub.data.network
 
 import com.lenshub.domain.logic.AssetSelector
 import com.lenshub.domain.logic.ChecksumParser
+import com.lenshub.domain.model.DiscoveredGitHubApp
 import com.lenshub.domain.model.LensAppDescriptor
 import com.lenshub.domain.model.ReleaseAsset
 import com.lenshub.domain.model.ReleaseInfo
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -40,6 +46,15 @@ private data class GitHubReleaseDto(
     val prerelease: Boolean = false,
     val draft: Boolean = false,
     val assets: List<GitHubAssetDto> = emptyList()
+)
+
+@Serializable
+private data class GitHubRepoDto(
+    val name: String = "",
+    val description: String? = null,
+    val fork: Boolean = false,
+    val archived: Boolean = false,
+    @SerialName("pushed_at") val pushedAt: String? = null
 )
 
 sealed interface FetchReleaseOutcome {
@@ -122,6 +137,71 @@ class GitHubReleaseClient @Inject constructor() {
         list.filter { !it.draft }.map { dto ->
             buildReleaseInfo(app, dto, etag = "", pat = pat, fetchChecksums = false)
         }
+    }
+
+    suspend fun discoverReposWithApks(
+        owner: String,
+        existingApps: List<LensAppDescriptor>,
+        pat: String?
+    ): List<DiscoveredGitHubApp> = withContext(Dispatchers.IO) {
+        val cleanOwner = owner.trim()
+        require(repoSegmentRegex.matches(cleanOwner)) { "Invalid GitHub username/org: $cleanOwner" }
+        val resp = executeTextGet(
+            urlStr = "https://api.github.com/users/$cleanOwner/repos?per_page=100&sort=pushed",
+            accept = "application/vnd.github+json",
+            pat = pat
+        )
+        if (resp.status == 404 || resp.body.isNullOrBlank()) return@withContext emptyList()
+        val repos = json.decodeFromString<List<GitHubRepoDto>>(resp.body)
+            .filter { !it.archived && it.name.isNotBlank() && repoSegmentRegex.matches(it.name) }
+            .take(40)
+        val sem = Semaphore(4)
+        coroutineScope {
+            repos.map { repo ->
+                async(Dispatchers.IO) {
+                    sem.withPermit {
+                        runCatching {
+                            val relResp = executeTextGet(
+                                urlStr = "https://api.github.com/repos/$cleanOwner/${repo.name}/releases/latest",
+                                accept = "application/vnd.github+json",
+                                pat = pat
+                            )
+                            if (relResp.status != 200 || relResp.body.isNullOrBlank()) return@runCatching null
+                            val dto = json.decodeFromString<GitHubReleaseDto>(relResp.body)
+                            val apks = dto.assets
+                                .filter {
+                                    it.name.endsWith(".apk", ignoreCase = true) &&
+                                        !it.name.contains("androidtest", ignoreCase = true) &&
+                                        (it.browserDownloadUrl.isNotBlank() || it.url.isNotBlank())
+                                }
+                                .map {
+                                    ReleaseAsset(
+                                        name = it.name,
+                                        downloadUrl = it.browserDownloadUrl,
+                                        apiAssetUrl = it.url,
+                                        sizeBytes = it.size,
+                                        contentType = it.contentType
+                                    )
+                                }
+                            if (apks.isEmpty()) return@runCatching null
+                            val tracked = existingApps.any {
+                                it.githubOwner.equals(cleanOwner, ignoreCase = true) &&
+                                    it.githubRepo.equals(repo.name, ignoreCase = true)
+                            }
+                            DiscoveredGitHubApp(
+                                owner = cleanOwner,
+                                repo = repo.name,
+                                description = repo.description.orEmpty().trim(),
+                                isFork = repo.fork,
+                                latestTag = dto.tagName,
+                                apkAssets = apks,
+                                alreadyTracked = tracked
+                            )
+                        }.getOrNull()
+                    }
+                }
+            }.awaitAll().filterNotNull()
+        }.sortedWith(compareBy<DiscoveredGitHubApp> { it.alreadyTracked }.thenBy { it.repo.lowercase() })
     }
 
     suspend fun downloadAssetToFile(
@@ -321,7 +401,7 @@ class GitHubReleaseClient @Inject constructor() {
                 connectTimeout = 15_000
                 readTimeout = 30_000
                 setRequestProperty("Accept", accept)
-                setRequestProperty("User-Agent", "LensHub-Android/2.0")
+                setRequestProperty("User-Agent", "DarrenHub-Android/5.0")
                 if (currentUrl.host.equals("api.github.com", ignoreCase = true)) {
                     setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
                     if (!pat.isNullOrBlank()) {

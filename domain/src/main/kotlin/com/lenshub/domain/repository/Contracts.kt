@@ -8,6 +8,7 @@ import com.lenshub.domain.model.BackupArtifact
 import com.lenshub.domain.model.BackupExportAck
 import com.lenshub.domain.model.BridgedExpense
 import com.lenshub.domain.model.CachedApkInfo
+import com.lenshub.domain.model.DiscoveredGitHubApp
 import com.lenshub.domain.model.InstallProgressState
 import com.lenshub.domain.model.InstalledAppInfo
 import com.lenshub.domain.model.LanSyncState
@@ -54,6 +55,7 @@ interface ReleaseRepository {
     suspend fun deleteCachedApk(absolutePath: String): Boolean
     suspend fun clearAllApkCache(): Int
     suspend fun importLocalApk(appId: String, sourceFile: File, fileName: String): Result<File>
+    suspend fun discoverGitHubApps(owner: String, existingApps: List<LensAppDescriptor>): Result<List<DiscoveredGitHubApp>>
 }
 
 interface BackupVaultRepository {
@@ -215,6 +217,7 @@ interface SettingsRepository {
     suspend fun setIntegrityStatus(timestampMs: Long, summary: String)
     suspend fun setDynamicColor(enabled: Boolean)
     suspend fun setWatchAdbAddress(address: String)
+    suspend fun setGitHubDiscoverOwner(owner: String)
     suspend fun setLastReleaseCheckMs(epochMs: Long)
     suspend fun saveGitHubPat(token: String)
     suspend fun clearGitHubPat()

@@ -1,10 +1,18 @@
-# LensHub (v4.0)
+# DarrenHub (v5.0)
 
-Companion control plane for the offline `*Lens` Android & Wear OS suite (`MoneyLens`, `CarLens`, `DealLens`, `CareerLens`, `BatteryLens`, `StorageLens`, `Battery Companion`, and `Lunar Date`).
+General personal app store, updater, backup vault, and control plane for Darren's Android & Wear OS apps — including the `*Lens` suite (`MoneyLens`, `CarLens`, `DealLens`, `CareerLens`, `BatteryLens` / `.preview33`, `StorageLens`), the **Legado fork** (`Darren7218/legado`, `app-app-release.apk` + ZIP backups), Wear OS companions (`Battery Companion`, `Lunar Date`), local Watch8 Classic watch faces (`Cinnamoroll`, `Gardevoir`), plus **GitHub repo auto-discovery** and **local APK sideload/import**.
 
-Every data-bearing `*Lens` app remains **100% offline** (no `INTERNET` permission); `LensHub` handles GitHub Release updates (including self-updates), streaming backup verification and `.lensbundle` archives with recoverable Recovery Keys, signature-protected `lens-bridge-v3` IPC, expense bridging, TLS LAN sync with Windows, Watch8 Wireless ADB pushing, and configurable home-screen widgets.
+> **Package identity:** DarrenHub keeps `applicationId = "com.lenshub.app"` and `com.lenshub.permission.BRIDGE` so all existing `*Lens` companion apps stay connected without reinstalling.
 
-## Features (Phases 1 – 14 · Milestones A – I)
+Every data-bearing `*Lens` app remains **100% offline** (no `INTERNET` permission); `DarrenHub` handles GitHub Release updates (including self-updates), repo auto-discovery, local APK importing/caching, streaming backup verification (including Legado backup ZIPs) and `.lensbundle` archives with recoverable Recovery Keys, signature-protected `lens-bridge-v3` IPC, expense bridging, TLS LAN sync with Windows, Watch8 Wireless ADB pushing, and configurable home-screen widgets.
+
+## Features (v5.0 · General App Store & Hub)
+
+- **Store Home (`Store` tab):**
+  - Searchable catalog across categories (`Lens Suite`, `Reading`, `Tools`, `Wear OS`, `Watch Faces`, `Other`) with `All` / `Installed` / `Updates` quick filters and 1-tap `Update`, `Get`, `Push`, `APK`, and `Open` buttons.
+  - **Discover GitHub Apps:** Scans any GitHub owner/org (default `Darren7218`) for non-archived repos publishing `.apk` releases (including forks like `legado`) and adds them in 1 tap; auto-learns the real Android `packageName` on first download.
+  - **Local APK Import:** SAF `.apk` importer matches existing apps (including `previewPackageName` & `altPackageNames`), caches Watch8 Classic APKs/watch faces for direct Watch ADB push, or registers unknown standalone APKs into the catalog automatically.
+  - **Built-in Catalog:** `DarrenHub`, `Legado (Fork)`, `MoneyLens`, `CarLens`, `DealLens`, `CareerLens`, `BatteryLens` (with `.preview33` fallback), `StorageLens`, `Battery Companion`, `Lunar Date`, `Cinnamoroll Face`, and `Gardevoir Face`.
 
 - **Hardening & Disaster Recovery (`v4.0`):**
   - **Recoverable Auto-Bundle Recovery Key & Emergency Recovery Kit:** Human-readable Crockford Base32 key (`LENS-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX`), QR code + `.txt` export + acknowledgement banner + key rotation + non-destructive *Bit-Rot Check*.
@@ -35,10 +43,10 @@ Every data-bearing `*Lens` app remains **100% offline** (no `INTERNET` permissio
 ## Modules
 
 - `:lens-bridge-contract` — Zero-dependency canonical `lens-bridge-v3` contract (`maven-publish`)
-- `:domain` — Pure Kotlin JVM models & logic (`BackupClassifier`, `BackupDiffInspector`, `RecoveryKey`, `RetentionPolicy`, `SigningAuditor`, `SuiteHealthScorer`, `UpdateQueuePlanner`, `QrCodeEncoder`, `LanSyncAuth`, `ExpenseParser`, `WidgetSnapshotBuilder`, `MarkdownLines`)
-- `:data` — Room **v4** (`lenshub.db`, `MIGRATION_1_2` → `MIGRATION_3_4`), DataStore, Android Keystore `SecretStore`, streaming `.lensbundle` codec (`verifyStream`), ETag-aware HTTPS GitHub client, `BackupExportCoordinator`
+- `:domain` — Pure Kotlin JVM models & logic (`StoreFilter`, `BackupClassifier`, `BackupDiffInspector`, `RecoveryKey`, `RetentionPolicy`, `SigningAuditor`, `SuiteHealthScorer`, `UpdateQueuePlanner`, `QrCodeEncoder`, `LanSyncAuth`, `ExpenseParser`, `WidgetSnapshotBuilder`, `MarkdownLines`)
+- `:data` — Room **v5** (`lenshub.db`, `MIGRATION_1_2` → `MIGRATION_4_5`), DataStore, Android Keystore `SecretStore`, streaming `.lensbundle` codec (`verifyStream`), ETag-aware HTTPS GitHub client + repo discovery, `BackupExportCoordinator`
 - `:platform` — `PackageSnapshotCache`, `PackageInstaller`, Shizuku `UserService` (`ILensHubShizukuService.aidl`), `SelfSignedTlsCert`, `LanSyncServer` + `LanSyncForegroundService`, `WatchAdbClientImpl` (`AdbProtocol`), `SuiteAutoBackupWorker`, `VaultIntegrityWorker`
-- `:ui` — Compose Material 3 screens (`Suite`, `Updates`, `Vault`, `Bridge`, `Settings`), `QrCodeView`, `UpdateQueueController`, `LensHubViewModel`
+- `:ui` — Compose Material 3 screens (`Store`, `Updates`, `Vault`, `Bridge`, `Settings`), `DiscoverGitHubDialog`, `QrCodeView`, `UpdateQueueController`, `LensHubViewModel`
 - `:app` — `MainActivity` (Cold-Start Lock Shield), `LensBridgeReceiver`, `InstallResultReceiver`, `LensHubTileService`, `WidgetConfigActivity`, 4 widgets, launcher shortcuts
 
 ## Build & Verify

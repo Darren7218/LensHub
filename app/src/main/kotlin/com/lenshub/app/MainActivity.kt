@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.OpenableColumns
 import android.provider.Settings
 import android.view.WindowManager
 import androidx.activity.compose.setContent
@@ -55,6 +56,7 @@ import com.lenshub.ui.theme.LensHubTheme
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.nio.charset.StandardCharsets
 import java.time.LocalDate
 
@@ -63,9 +65,10 @@ class MainActivity : FragmentActivity() {
 
     private val viewModel: LensHubViewModel by viewModels()
 
-    private var openTabRequest by mutableStateOf(0 to HubTab.SUITE)
+    private var openTabRequest by mutableStateOf(0 to HubTab.STORE)
     private var isAppLocked by mutableStateOf(false)
     private var authPromptInFlight = false
+    private var pendingImportApkAppId: String? = null
 
     private val lockPrefs by lazy { getSharedPreferences(LOCK_PREFS, Context.MODE_PRIVATE) }
 
@@ -122,6 +125,20 @@ class MainActivity : FragmentActivity() {
         val text = readTextFromUri(uri)
         if (!text.isNullOrBlank()) viewModel.importExpensePayload(text)
         else viewModel.emit("Could not read selected file (or file exceeds 4 MB).")
+    }
+
+    private val importApkLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        val preferred = pendingImportApkAppId
+        pendingImportApkAppId = null
+        if (uri == null) return@registerForActivityResult
+        lifecycleScope.launch {
+            val fileName = resolveDisplayName(uri) ?: "imported.apk"
+            val temp = copyUriToTempApk(uri)
+            if (temp != null) viewModel.importLocalApkFile(temp, fileName, preferred)
+            else viewModel.emit("Could not read selected APK file.")
+        }
     }
 
     private val exportCsvLauncher = registerForActivityResult(
@@ -213,9 +230,9 @@ class MainActivity : FragmentActivity() {
                         ) {
                             Icon(Icons.Default.Lock, contentDescription = null, modifier = Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
                             Spacer(Modifier.height(16.dp))
-                            Text("LensHub Locked", style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold))
+                            Text("DarrenHub Locked", style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold))
                             Spacer(Modifier.height(8.dp))
-                            Text("Verify identity to access Vault, Bridge & Suite controls.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Verify identity to access Store, Vault & Bridge controls.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Spacer(Modifier.height(24.dp))
                             Button(onClick = { promptUnlock() }) { Text("Unlock with Biometrics") }
                         }
@@ -252,6 +269,10 @@ class MainActivity : FragmentActivity() {
                             importExpenseLauncher.launch(
                                 arrayOf("application/json", "text/csv", "text/comma-separated-values", "text/plain", "*/*")
                             )
+                        },
+                        onImportLocalApk = { preferredId ->
+                            pendingImportApkAppId = preferredId
+                            importApkLauncher.launch(arrayOf("application/vnd.android.package-archive", "*/*"))
                         },
                         onExportPendingCsv = {
                             exportCsvLauncher.launch("MoneyLens-bridge-${LocalDate.now()}.csv")
@@ -312,8 +333,8 @@ class MainActivity : FragmentActivity() {
         authPromptInFlight = true
         BiometricGate.authenticate(
             activity = this,
-            title = "Unlock LensHub",
-            subtitle = "Authenticate to unlock your Suite control plane",
+            title = "Unlock DarrenHub",
+            subtitle = "Authenticate to unlock your personal hub",
             onSuccess = {
                 authPromptInFlight = false
                 isAppLocked = false
@@ -419,6 +440,35 @@ class MainActivity : FragmentActivity() {
             }
             String(out.toByteArray(), StandardCharsets.UTF_8)
         }
+    }.getOrNull()
+
+    private fun resolveDisplayName(uri: Uri): String? = runCatching {
+        contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+            if (c.moveToFirst()) c.getString(0) else null
+        }
+    }.getOrNull()
+
+    private fun copyUriToTempApk(uri: Uri): File? = runCatching {
+        val temp = File.createTempFile("darrenhub_import_", ".apk", cacheDir)
+        val input = contentResolver.openInputStream(uri) ?: return null
+        input.use { src ->
+            temp.outputStream().use { dst ->
+                val buf = ByteArray(32 * 1024)
+                var total = 0L
+                while (true) {
+                    val n = src.read(buf)
+                    if (n == -1) break
+                    total += n
+                    if (total > 350L * 1024L * 1024L) {
+                        temp.delete()
+                        return null
+                    }
+                    dst.write(buf, 0, n)
+                }
+                dst.flush()
+            }
+        }
+        temp
     }.getOrNull()
 
     private fun maybeRequestNotifications() {

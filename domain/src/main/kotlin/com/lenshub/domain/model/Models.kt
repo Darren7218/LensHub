@@ -15,7 +15,18 @@ enum class BackupFormatKind {
     DEALLENS,
     CAREERLENS,
     BATTERYLENS,
+    LEGADO,
     NONE
+}
+
+@Serializable
+enum class AppCategory(val label: String) {
+    LENS_SUITE("Lens Suite"),
+    READING("Reading"),
+    TOOLS("Tools"),
+    WEAR_OS("Wear OS"),
+    WATCH_FACES("Watch Faces"),
+    CUSTOM("Other")
 }
 
 @Serializable
@@ -38,6 +49,9 @@ data class LensAppDescriptor(
     val supportsExpenseExport: Boolean = false,
     val supportsExpenseImport: Boolean = false,
     val previewPackageName: String? = null,
+    val altPackageNames: List<String> = emptyList(),
+    val category: AppCategory = AppCategory.CUSTOM,
+    val localApkHint: String = "",
     val isBuiltIn: Boolean = true,
     val enabled: Boolean = true,
     val channel: ReleaseChannel = ReleaseChannel.STABLE,
@@ -47,9 +61,23 @@ data class LensAppDescriptor(
     val hasGitHubRepo: Boolean get() = githubOwner.isNotBlank() && githubRepo.isNotBlank()
     val hasBackupSupport: Boolean get() = backupFormat != BackupFormatKind.NONE
     val candidatePackageNames: List<String>
-        get() = listOfNotNull(packageName, previewPackageName?.takeIf { it.isNotBlank() }).distinct()
+        get() = (listOfNotNull(packageName, previewPackageName) + altPackageNames)
+            .map { it.trim() }
+            .filter { it.isNotBlank() }
+            .distinct()
     fun matchesPackage(pkg: String): Boolean = pkg in candidatePackageNames
 }
+
+@Serializable
+data class DiscoveredGitHubApp(
+    val owner: String,
+    val repo: String,
+    val description: String,
+    val isFork: Boolean,
+    val latestTag: String,
+    val apkAssets: List<ReleaseAsset>,
+    val alreadyTracked: Boolean
+)
 
 object BuiltInSuite {
     const val LENSHUB_PACKAGE = "com.lenshub.app"
@@ -59,20 +87,42 @@ object BuiltInSuite {
     const val CAREERLENS_PACKAGE = "com.careerlens.app"
     const val BATTERYLENS_PACKAGE = "com.darren.batterylens"
     const val STORAGELENS_PACKAGE = "com.example.storagelens"
+    const val LEGADO_PACKAGE = "com.legado.app.release"
     const val BATTERY_COMPANION_PACKAGE = "com.example.batterycompanion"
     const val LUNAR_COMPLICATION_PACKAGE = "com.example.lunarcomplication"
+    const val CINNAMOROLL_FACE_PACKAGE = "com.cinnamoroll.watch8classic"
+    const val GARDEVOIR_FACE_PACKAGE = "com.gardevoir.watch8classic"
 
     val apps: List<LensAppDescriptor> = listOf(
         LensAppDescriptor(
             id = "lenshub",
-            displayName = "LensHub",
+            displayName = "DarrenHub",
             packageName = LENSHUB_PACKAGE,
             platform = AppPlatform.ANDROID,
             githubOwner = "Darren7218",
             githubRepo = "LensHub",
             backupFormat = BackupFormatKind.NONE,
             accentHex = 0xFF3E5F47L,
-            subtitle = "Suite updater, backup vault & bridge hub"
+            subtitle = "Personal app store, updater, vault & bridge hub",
+            category = AppCategory.TOOLS
+        ),
+        LensAppDescriptor(
+            id = "legado",
+            displayName = "Legado (Fork)",
+            packageName = LEGADO_PACKAGE,
+            altPackageNames = listOf(
+                "com.legado.app",
+                "com.legado.app.debug",
+                "io.legado.app",
+                "io.legado.app.release"
+            ),
+            platform = AppPlatform.ANDROID,
+            githubOwner = "Darren7218",
+            githubRepo = "legado",
+            backupFormat = BackupFormatKind.LEGADO,
+            accentHex = 0xFF8E4A49L,
+            subtitle = "Legado 3.0 book reader fork & bookshelf backups",
+            category = AppCategory.READING
         ),
         LensAppDescriptor(
             id = "moneylens",
@@ -84,7 +134,8 @@ object BuiltInSuite {
             backupFormat = BackupFormatKind.MONEYLENS,
             accentHex = 0xFF4F6F52L,
             subtitle = "Offline MYR ledger, receipt OCR & budgets",
-            supportsExpenseImport = true
+            supportsExpenseImport = true,
+            category = AppCategory.LENS_SUITE
         ),
         LensAppDescriptor(
             id = "carlens",
@@ -96,7 +147,8 @@ object BuiltInSuite {
             backupFormat = BackupFormatKind.CARLENS,
             accentHex = 0xFF2D6A7AL,
             subtitle = "Garage, fuel logs, maintenance & OBD",
-            supportsExpenseExport = true
+            supportsExpenseExport = true,
+            category = AppCategory.LENS_SUITE
         ),
         LensAppDescriptor(
             id = "deallens",
@@ -108,7 +160,8 @@ object BuiltInSuite {
             backupFormat = BackupFormatKind.DEALLENS,
             accentHex = 0xFFB06A2CL,
             subtitle = "Unit prices, cart optimizer & vouchers",
-            supportsExpenseExport = true
+            supportsExpenseExport = true,
+            category = AppCategory.LENS_SUITE
         ),
         LensAppDescriptor(
             id = "careerlens",
@@ -119,7 +172,8 @@ object BuiltInSuite {
             githubRepo = "CareerLens",
             backupFormat = BackupFormatKind.CAREERLENS,
             accentHex = 0xFF4E5B88L,
-            subtitle = "Job tracker, INT8 ATS matcher & EPF"
+            subtitle = "Job tracker, INT8 ATS matcher & EPF",
+            category = AppCategory.LENS_SUITE
         ),
         LensAppDescriptor(
             id = "batterylens",
@@ -131,7 +185,8 @@ object BuiltInSuite {
             backupFormat = BackupFormatKind.BATTERYLENS,
             accentHex = 0xFF3E7A5CL,
             subtitle = "Battery health, charge cycles & forecast",
-            previewPackageName = "com.darren.batterylens.preview33"
+            previewPackageName = "com.darren.batterylens.preview33",
+            category = AppCategory.LENS_SUITE
         ),
         LensAppDescriptor(
             id = "storagelens",
@@ -142,7 +197,8 @@ object BuiltInSuite {
             githubRepo = "StorageLens",
             backupFormat = BackupFormatKind.NONE,
             accentHex = 0xFF6B6559L,
-            subtitle = "Local storage analyzer & cleanup helper"
+            subtitle = "Local storage analyzer & cleanup helper",
+            category = AppCategory.LENS_SUITE
         ),
         LensAppDescriptor(
             id = "batterycompanion",
@@ -153,24 +209,52 @@ object BuiltInSuite {
             githubRepo = "BatteryCompanion-WearOS",
             backupFormat = BackupFormatKind.NONE,
             accentHex = 0xFF3A7B6CL,
-            subtitle = "Wear OS watch battery complication"
+            subtitle = "Wear OS watch battery complication",
+            category = AppCategory.WEAR_OS
         ),
         LensAppDescriptor(
             id = "lunarcomplication",
             displayName = "Lunar Date",
             packageName = LUNAR_COMPLICATION_PACKAGE,
             platform = AppPlatform.WEAR_OS,
+            githubOwner = "Darren7218",
+            githubRepo = "LunarComplication-WearOS",
+            backupFormat = BackupFormatKind.NONE,
+            accentHex = 0xFF8C5A3CL,
+            subtitle = "Wear OS traditional lunar date complication",
+            category = AppCategory.WEAR_OS
+        ),
+        LensAppDescriptor(
+            id = "cinnamoroll_watchface",
+            displayName = "Cinnamoroll Face",
+            packageName = CINNAMOROLL_FACE_PACKAGE,
+            platform = AppPlatform.WEAR_OS,
             githubOwner = "",
             githubRepo = "",
             backupFormat = BackupFormatKind.NONE,
-            accentHex = 0xFF8C5A3CL,
-            subtitle = "Wear OS traditional lunar date complication"
+            accentHex = 0xFF4A90B8L,
+            subtitle = "Watch8 Classic animated WFF face (import local APK)",
+            category = AppCategory.WATCH_FACES,
+            localApkHint = "CinnamorollWatch8Classic.apk"
+        ),
+        LensAppDescriptor(
+            id = "gardevoir_watchface",
+            displayName = "Gardevoir Face",
+            packageName = GARDEVOIR_FACE_PACKAGE,
+            platform = AppPlatform.WEAR_OS,
+            githubOwner = "",
+            githubRepo = "",
+            backupFormat = BackupFormatKind.NONE,
+            accentHex = 0xFF3E8E68L,
+            subtitle = "Watch8 Classic animated WFF face (import local APK)",
+            category = AppCategory.WATCH_FACES,
+            localApkHint = "GardevoirWatch8Classic.apk"
         )
     )
 
     fun byId(id: String): LensAppDescriptor? = apps.find { it.id == id }
     fun byPackage(pkg: String): LensAppDescriptor? =
-        apps.find { it.packageName == pkg || it.previewPackageName == pkg }
+        apps.find { it.matchesPackage(pkg) }
 }
 
 data class InstalledAppInfo(
@@ -362,6 +446,7 @@ data class AppSettings(
     val hasGitHubPat: Boolean = false,
     val lastReleaseCheckMs: Long = 0L,
     val watchAdbAddress: String = "192.168.1.50:5555",
+    val githubDiscoverOwner: String = "Darren7218",
     val deviceAbis: List<String> = emptyList()
 )
 

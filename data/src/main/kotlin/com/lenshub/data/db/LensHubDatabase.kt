@@ -18,7 +18,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         WidgetConfigEntity::class,
         UpdateQueueEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = true
 )
 abstract class LensHubDatabase : RoomDatabase() {
@@ -121,6 +121,14 @@ abstract class LensHubDatabase : RoomDatabase() {
                     )
                     """.trimIndent()
                 )
+            }
+        }
+
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `app_overrides` ADD COLUMN `category` TEXT NOT NULL DEFAULT 'CUSTOM'")
+                db.execSQL("ALTER TABLE `app_overrides` ADD COLUMN `altPackageNamesCsv` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `app_overrides` ADD COLUMN `localApkHint` TEXT NOT NULL DEFAULT ''")
             }
         }
     }

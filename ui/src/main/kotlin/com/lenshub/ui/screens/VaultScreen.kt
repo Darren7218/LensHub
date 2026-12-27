@@ -610,7 +610,7 @@ fun VaultScreen(
                 EmptyStateCard(
                     icon = Icons.Default.Archive,
                     title = if (state.settings.vaultTreeUri == null) "No Vault Selected" else "No Matching Backups",
-                    body = "Export backups from MoneyLens (.moneylens/.zip), CarLens (.zip/CLENC1), DealLens (.json), CareerLens (.json), or BatteryLens (.json) into your LensVault folder and tap Scan."
+                    body = "Export backups from MoneyLens (.moneylens/.zip), CarLens (.zip/CLENC1), DealLens (.json), CareerLens (.json), BatteryLens (.json), or Legado (.zip) into your LensVault folder and tap Scan."
                 )
             }
         } else {

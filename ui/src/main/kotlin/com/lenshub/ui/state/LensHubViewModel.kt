@@ -8,8 +8,10 @@ import com.lenshub.domain.logic.ChecksumParser
 import com.lenshub.domain.logic.ExpenseParser
 import com.lenshub.domain.logic.RecoveryKey
 import com.lenshub.domain.logic.SigningAuditor
+import com.lenshub.domain.logic.StoreFilter
 import com.lenshub.domain.logic.SuiteHealthScorer
 import com.lenshub.domain.logic.VersionComparator
+import com.lenshub.domain.model.AppCategory
 import com.lenshub.domain.model.AppPlatform
 import com.lenshub.domain.model.AppSettings
 import com.lenshub.domain.model.AppSigningAudit
@@ -22,6 +24,7 @@ import com.lenshub.domain.model.BridgedExpense
 import com.lenshub.domain.model.BuiltInSuite
 import com.lenshub.domain.model.CachedApkInfo
 import com.lenshub.domain.model.DashboardSummary
+import com.lenshub.domain.model.DiscoveredGitHubApp
 import com.lenshub.domain.model.ExpenseSendStatus
 import com.lenshub.domain.model.InstallProgressState
 import com.lenshub.domain.model.InstalledAppInfo
@@ -48,6 +51,7 @@ import com.lenshub.domain.repository.BackupVaultRepository
 import com.lenshub.domain.repository.ExpenseBridgeRepository
 import com.lenshub.domain.repository.LanSyncController
 import com.lenshub.domain.repository.LensBridgeDispatcher
+import com.lenshub.domain.repository.PackageInspector
 import com.lenshub.domain.repository.PackageSnapshot
 import com.lenshub.domain.repository.PackageSnapshotProvider
 import com.lenshub.domain.repository.ReleaseRepository
@@ -100,7 +104,9 @@ data class LensHubUiState(
     val releaseHistory: List<ReleaseInfo> = emptyList(),
     val isLoadingHistory: Boolean = false,
     val activeRecoveryKey: String? = null,
-    val latestBackupDiff: BackupDiffReport? = null
+    val latestBackupDiff: BackupDiffReport? = null,
+    val discoveredApps: List<DiscoveredGitHubApp> = emptyList(),
+    val isDiscoveringApps: Boolean = false
 )
 
 @HiltViewModel
@@ -117,6 +123,7 @@ class LensHubViewModel @Inject constructor(
     private val updateQueueController: UpdateQueueController,
     private val lanSyncController: LanSyncController,
     private val bridgeDispatcher: LensBridgeDispatcher,
+    private val packageInspector: PackageInspector,
     private val packageSnapshotProvider: PackageSnapshotProvider,
     private val apkInstaller: ApkInstaller,
     private val shizukuInstaller: ShizukuInstaller,
@@ -137,6 +144,8 @@ class LensHubViewModel @Inject constructor(
     private val _recoveryKey = MutableStateFlow<String?>(null)
     private val _backupDiff = MutableStateFlow<BackupDiffReport?>(null)
     private val _shizukuStatus = MutableStateFlow(ShizukuAvailability.NOT_INSTALLED)
+    private val _discoveredApps = MutableStateFlow<List<DiscoveredGitHubApp>>(emptyList())
+    private val _isDiscoveringApps = MutableStateFlow(false)
 
     private var lastDownloadedApk: Triple<LensAppDescriptor, File, String>? = null
     private var pendingCreateBundlePassword: CharArray? = null
@@ -206,9 +215,10 @@ class LensHubViewModel @Inject constructor(
         _cachedApks,
         _storageBuckets,
         lanSyncController.state,
-        _historyState
-    ) { cacheMap, buckets, lan, history ->
-        ExtrasData(cacheMap, buckets, lan, history)
+        _historyState,
+        combine(_discoveredApps, _isDiscoveringApps) { list, busy -> list to busy }
+    ) { cacheMap, buckets, lan, history, disc ->
+        ExtrasData(cacheMap, buckets, lan, history, disc.first, disc.second)
     }
 
     val uiState: StateFlow<LensHubUiState> = combine(
@@ -306,7 +316,9 @@ class LensHubViewModel @Inject constructor(
             releaseHistory = extras.historyState.second,
             isLoadingHistory = extras.historyState.third,
             activeRecoveryKey = v4.recoveryKey,
-            latestBackupDiff = v4.backupDiff
+            latestBackupDiff = v4.backupDiff,
+            discoveredApps = extras.discoveredApps,
+            isDiscoveringApps = extras.isDiscoveringApps
         )
     }.stateIn(
         scope = viewModelScope,
@@ -401,24 +413,39 @@ class LensHubViewModel @Inject constructor(
             val apkFile = downloadResult.getOrThrow()
             _downloadProgress.value = null
 
-            if (item.descriptor.platform == AppPlatform.WEAR_OS) {
-                val stagedPath = vaultRepository.stageWearApkToVault(apkFile, item.descriptor.id).getOrDefault(apkFile.absolutePath)
-                auditLogRepository.record("updater", item.descriptor.id, "Staged Wear APK", stagedPath)
-                apkInstaller.reportExternalResult(item.descriptor.id, true, "Staged Wear APK: $stagedPath")
+            // Auto-learn package ID for GitHub-discovered apps on their first APK download
+            val effectiveDescriptor = if (item.descriptor.packageName.isBlank()) {
+                val detected = packageInspector.inspectApkArchive(apkFile)?.packageName.orEmpty()
+                if (detected.isNotBlank()) {
+                    val updated = item.descriptor.copy(packageName = detected)
+                    appRegistry.upsertCustomApp(updated)
+                    refreshInstalledStatus()
+                    updated
+                } else {
+                    item.descriptor
+                }
+            } else {
+                item.descriptor
+            }
+
+            if (effectiveDescriptor.platform == AppPlatform.WEAR_OS) {
+                val stagedPath = vaultRepository.stageWearApkToVault(apkFile, effectiveDescriptor.id).getOrDefault(apkFile.absolutePath)
+                auditLogRepository.record("updater", effectiveDescriptor.id, "Staged Wear APK", stagedPath)
+                apkInstaller.reportExternalResult(effectiveDescriptor.id, true, "Staged Wear APK: $stagedPath")
                 emit("Staged ${asset.name} → $stagedPath")
             } else {
-                lastDownloadedApk = Triple(item.descriptor, apkFile, asset.name)
+                lastDownloadedApk = Triple(effectiveDescriptor, apkFile, asset.name)
                 if (uiState.value.settings.useShizukuIfAvailable && shizukuInstaller.availability() == ShizukuAvailability.READY) {
                     val res = shizukuInstaller.installApkSilently(apkFile)
                     if (res.isSuccess) {
-                        auditLogRepository.record("updater", item.descriptor.id, "Shizuku silent install", asset.name)
-                        apkInstaller.reportExternalResult(item.descriptor.id, true, "${item.descriptor.displayName} updated silently via Shizuku.")
+                        auditLogRepository.record("updater", effectiveDescriptor.id, "Shizuku silent install", asset.name)
+                        apkInstaller.reportExternalResult(effectiveDescriptor.id, true, "${effectiveDescriptor.displayName} updated silently via Shizuku.")
                         refreshInstalledStatus()
                         return@launch
                     }
                 }
-                auditLogRepository.record("updater", item.descriptor.id, "Verified APK install started", asset.name)
-                apkInstaller.installVerifiedApk(item.descriptor, apkFile, asset.name)
+                auditLogRepository.record("updater", effectiveDescriptor.id, "Verified APK install started", asset.name)
+                apkInstaller.installVerifiedApk(effectiveDescriptor, apkFile, asset.name)
             }
         }
     }
@@ -735,6 +762,124 @@ class LensHubViewModel @Inject constructor(
     fun setDynamicColor(enabled: Boolean) = viewModelScope.launch { settingsRepository.setDynamicColor(enabled) }
     fun setWatchAdbAddress(address: String) = viewModelScope.launch { settingsRepository.setWatchAdbAddress(address) }
 
+    fun discoverGitHubApps(owner: String) {
+        val cleanOwner = owner.trim().ifBlank { "Darren7218" }
+        if (_isDiscoveringApps.value) return
+        viewModelScope.launch {
+            _isDiscoveringApps.value = true
+            settingsRepository.setGitHubDiscoverOwner(cleanOwner)
+            val existing = appRegistry.getApps()
+            releaseRepository.discoverGitHubApps(cleanOwner, existing)
+                .onSuccess { list ->
+                    _discoveredApps.value = list
+                    auditLogRepository.record("store", action = "Scanned GitHub repos", detail = "$cleanOwner: ${list.size} APK repo(s)")
+                    emit("Found ${list.size} APK repo${if (list.size == 1) "" else "s"} under $cleanOwner.")
+                }
+                .onFailure { err ->
+                    emit(err.message ?: "GitHub discovery failed.")
+                }
+            _isDiscoveringApps.value = false
+        }
+    }
+
+    fun clearDiscoveredApps() {
+        _discoveredApps.value = emptyList()
+    }
+
+    fun addDiscoveredApp(discovered: DiscoveredGitHubApp) = viewModelScope.launch {
+        val lowerName = discovered.repo.lowercase(Locale.ROOT)
+        val isWear = lowerName.contains("wear") || lowerName.contains("watch")
+        val inferredCategory = when {
+            lowerName.contains("legado") || lowerName.contains("read") || lowerName.contains("book") -> AppCategory.READING
+            lowerName.contains("watchface") || lowerName.contains("watch-face") -> AppCategory.WATCH_FACES
+            isWear -> AppCategory.WEAR_OS
+            lowerName.endsWith("lens") -> AppCategory.LENS_SUITE
+            else -> AppCategory.TOOLS
+        }
+        val slug = StoreFilter.slugifyRepo(discovered.repo)
+        val appId = "gh_${StoreFilter.slugifyRepo(discovered.owner)}_$slug"
+        val newApp = LensAppDescriptor(
+            id = appId,
+            displayName = discovered.repo,
+            packageName = "",
+            platform = if (isWear) AppPlatform.WEAR_OS else AppPlatform.ANDROID,
+            githubOwner = discovered.owner,
+            githubRepo = discovered.repo,
+            backupFormat = BackupFormatKind.NONE,
+            accentHex = when (inferredCategory) {
+                AppCategory.READING -> 0xFF8E4A49L
+                AppCategory.WEAR_OS -> 0xFF3A7B6CL
+                AppCategory.WATCH_FACES -> 0xFF4A90B8L
+                AppCategory.LENS_SUITE -> 0xFF4F6F52L
+                else -> 0xFF536B61L
+            },
+            subtitle = discovered.description.ifBlank { "GitHub release from ${discovered.owner}/${discovered.repo}" },
+            category = inferredCategory,
+            isBuiltIn = false,
+            enabled = true
+        )
+        appRegistry.upsertCustomApp(newApp)
+        _discoveredApps.value = _discoveredApps.value.map {
+            if (it.owner.equals(discovered.owner, true) && it.repo.equals(discovered.repo, true)) {
+                it.copy(alreadyTracked = true)
+            } else {
+                it
+            }
+        }
+        releaseRepository.refreshOne(newApp)
+        refreshInstalledStatus()
+        auditLogRepository.record("store", appId, "Added discovered GitHub app", "${discovered.owner}/${discovered.repo}")
+        emit("Added ${discovered.repo} to DarrenHub.")
+    }
+
+    fun importLocalApkFile(tempFile: File, fileName: String, preferredAppId: String? = null) = viewModelScope.launch {
+        try {
+            val archive = packageInspector.inspectApkArchive(tempFile)
+            if (archive == null) {
+                emit("Selected file is not a valid Android APK.")
+                return@launch
+            }
+            val allApps = appRegistry.getApps()
+            val matchedApp = allApps.firstOrNull { it.matchesPackage(archive.packageName) }
+                ?: preferredAppId?.let { id -> allApps.firstOrNull { it.id == id } }
+                ?: run {
+                    val slug = StoreFilter.slugifyRepo(archive.packageName.substringAfterLast('.'))
+                    val newId = "local_$slug"
+                    val isWear = fileName.contains("watch", true) || archive.packageName.contains("watch", true)
+                    val custom = LensAppDescriptor(
+                        id = newId,
+                        displayName = fileName.removeSuffix(".apk").take(28),
+                        packageName = archive.packageName,
+                        platform = if (isWear) AppPlatform.WEAR_OS else AppPlatform.ANDROID,
+                        githubOwner = "",
+                        githubRepo = "",
+                        backupFormat = BackupFormatKind.NONE,
+                        accentHex = if (isWear) 0xFF4A90B8L else 0xFF536B61L,
+                        subtitle = "Imported local APK (${archive.packageName})",
+                        category = if (isWear) AppCategory.WATCH_FACES else AppCategory.CUSTOM,
+                        isBuiltIn = false,
+                        enabled = true
+                    )
+                    appRegistry.upsertCustomApp(custom)
+                    custom
+                }
+            val stored = releaseRepository.importLocalApk(matchedApp.id, tempFile, fileName).getOrThrow()
+            refreshInstalledStatus()
+            auditLogRepository.record("store", matchedApp.id, "Imported local APK", "$fileName (${archive.packageName})")
+            if (matchedApp.platform == AppPlatform.WEAR_OS) {
+                val stagedPath = vaultRepository.stageWearApkToVault(stored, matchedApp.id).getOrDefault(stored.absolutePath)
+                emit("Cached ${matchedApp.displayName} APK (${archive.versionName ?: "?"}) → ready to push to Watch8 ($stagedPath)")
+            } else {
+                lastDownloadedApk = Triple(matchedApp, stored, stored.name)
+                apkInstaller.installVerifiedApk(matchedApp, stored, stored.name)
+            }
+        } catch (e: Exception) {
+            emit(e.message ?: "Failed to import APK.")
+        } finally {
+            runCatching { tempFile.delete() }
+        }
+    }
+
     fun saveGitHubPat(token: String) = viewModelScope.launch { settingsRepository.saveGitHubPat(token); emit("GitHub PAT encrypted in Android Keystore.") }
     fun clearGitHubPat() = viewModelScope.launch { settingsRepository.clearGitHubPat(); emit("GitHub PAT removed.") }
 
@@ -850,7 +995,9 @@ class LensHubViewModel @Inject constructor(
         val cacheMap: Map<String, List<CachedApkInfo>>,
         val storageBuckets: List<VaultStorageBucket>,
         val lanSyncState: LanSyncState,
-        val historyState: Triple<String?, List<ReleaseInfo>, Boolean>
+        val historyState: Triple<String?, List<ReleaseInfo>, Boolean>,
+        val discoveredApps: List<DiscoveredGitHubApp>,
+        val isDiscoveringApps: Boolean
     )
     private data class V4Data(
         val pkgSnapshot: PackageSnapshot,

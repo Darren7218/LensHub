@@ -491,6 +491,7 @@ class BackupVaultRepositoryImpl @Inject constructor(
                     BackupFormatKind.DEALLENS -> "json" to "application/json"
                     BackupFormatKind.CAREERLENS -> "json" to "application/json"
                     BackupFormatKind.BATTERYLENS -> "json" to "application/json"
+                    BackupFormatKind.LEGADO -> "zip" to "application/zip"
                     BackupFormatKind.NONE -> throw IllegalStateException("${app.displayName} does not support backups.")
                 }
                 val fileName = "${LensBundleCodec.sanitizeFileName(app.displayName)}-backup-$stamp.$ext"
