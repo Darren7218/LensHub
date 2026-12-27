@@ -1,0 +1,203 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+
+    <!-- Phase 2 LensBridge IPC: signature-protected so only apps signed by you can participate -->
+    <permission
+        android:name="com.lenshub.permission.BRIDGE"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="com.lenshub.permission.BRIDGE" />
+
+    <!-- Narrow explicit package visibility for the *Lens suite (no QUERY_ALL_PACKAGES needed) -->
+    <queries>
+        <package android:name="app.moneylens" />
+        <package android:name="com.carlens.app" />
+        <package android:name="com.deallens.app" />
+        <package android:name="com.careerlens.app" />
+        <package android:name="com.darren.batterylens" />
+        <package android:name="com.darren.batterylens.preview33" />
+        <package android:name="com.example.storagelens" />
+        <package android:name="com.example.batterycompanion" />
+        <package android:name="com.example.lunarcomplication" />
+        <package android:name="moe.shizuku.privileged.api" />
+        <intent>
+            <action android:name="com.lenshub.action.EXPORT_BACKUP" />
+        </intent>
+        <intent>
+            <action android:name="com.lenshub.action.IMPORT_EXPENSE" />
+        </intent>
+        <intent>
+            <action android:name="com.lenshub.action.REQUEST_SUMMARY" />
+        </intent>
+        <intent>
+            <action android:name="com.lenshub.action.RESTORE_BACKUP" />
+        </intent>
+    </queries>
+
+    <application
+        android:name=".LensHubApp"
+        android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.LensHub"
+        android:usesCleartextTraffic="false">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.LensHub">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+            <!-- Phase 1 Cross-App Expense Bridge: accept JSON / CSV / text shares -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/json" />
+                <data android:mimeType="text/csv" />
+                <data android:mimeType="text/comma-separated-values" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+        </activity>
+
+        <receiver
+            android:name=".InstallResultReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.lenshub.app.action.INSTALL_RESULT" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Phase 2 LensBridge receiver: accepts summary pulses & backup results from signature-matched apps -->
+        <receiver
+            android:name=".LensBridgeReceiver"
+            android:exported="true"
+            android:permission="com.lenshub.permission.BRIDGE">
+            <intent-filter>
+                <action android:name="com.lenshub.action.PUBLISH_SUMMARY" />
+                <action android:name="com.lenshub.action.PUBLISH_ALERT" />
+                <action android:name="com.lenshub.action.SYNC_ALERTS" />
+                <action android:name="com.lenshub.action.BACKUP_RESULT" />
+                <action android:name="com.lenshub.action.RESTORE_RESULT" />
+            </intent-filter>
+        </receiver>
+
+        <service
+            android:name="com.lenshub.platform.LanSyncForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <activity
+            android:name=".widget.WidgetConfigActivity"
+            android:exported="true"
+            android:theme="@style/Theme.LensHub">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
+        <!-- One UI / Android Quick Settings tile -->
+        <service
+            android:name=".LensHubTileService"
+            android:exported="true"
+            android:icon="@drawable/widget_ic_refresh"
+            android:label="Suite Backup"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <!-- Phase 3 Daily Pulse home-screen widgets (internal refresh PendingIntent needs no filter) -->
+        <receiver
+            android:name=".widget.LensHubCompactWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_compact_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_compact" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.LensHubMediumWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_medium_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_medium" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.LensHubStripWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_strip_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_strip" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.LensHubCommandWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_command_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_command" />
+        </receiver>
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
+        <!-- On-demand WorkManager initialization so HiltWorkerFactory constructs workers -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.work.WorkManagerInitializer"
+                android:value="androidx.startup"
+                tools:node="remove" />
+        </provider>
+
+    </application>
+
+</manifest>

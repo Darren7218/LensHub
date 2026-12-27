@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">LensHub</string>
+    <string name="widget_refresh">Refresh LensHub widget</string>
+    <string name="widget_compact_label">LensHub · Compact Pulse</string>
+    <string name="widget_compact_desc">Suite updates, backup health, MoneyLens and BatteryLens pulse.</string>
+    <string name="widget_medium_label">LensHub · Daily Pulse</string>
+    <string name="widget_medium_desc">4-tile cross-suite overview with live LensBridge pulses.</string>
+    <string name="widget_strip_label">LensHub · Action Strip</string>
+    <string name="widget_strip_desc">Quick-launch bar for Updates, Vault, Bridge, and Pulse refresh.</string>
+    <string name="widget_command_label">LensHub · Command Board</string>
+    <string name="widget_command_desc">4-tile pulses plus Next 3 Upcoming Deadlines from the suite.</string>
+    <string name="shortcut_updates_short">Updates</string>
+    <string name="shortcut_updates_long">Check *Lens Updates</string>
+    <string name="shortcut_vault_short">Backup Vault</string>
+    <string name="shortcut_vault_long">Open Backup Vault</string>
+    <string name="shortcut_bridge_short">Bridge</string>
+    <string name="shortcut_bridge_long">Open Expense Bridge</string>
+    <string name="widget_title_daily_pulse">LensHub · Daily Pulse</string>
+    <string name="widget_title_command">LensHub · Command</string>
+    <string name="widget_label_money">Money</string>
+    <string name="widget_label_car">Car</string>
+    <string name="widget_label_career">Career</string>
+    <string name="widget_label_battery">Battery</string>
+    <string name="widget_upcoming_deadlines">Upcoming Deadlines</string>
+    <string name="widget_strip_updates">Updates</string>
+    <string name="widget_strip_vault">Vault</string>
+    <string name="widget_strip_bridge">Bridge</string>
+    <string name="widget_strip_pulse">Pulse</string>
+</resources>

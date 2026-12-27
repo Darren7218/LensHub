@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="lh_widget_bg">#151916</color>
+    <color name="lh_widget_border">#2B322C</color>
+    <color name="lh_widget_tile_bg">#1F2520</color>
+    <color name="lh_widget_pill_bg">#274931</color>
+    <color name="lh_widget_pill_text">#D5E8D8</color>
+    <color name="lh_widget_pill_alert_bg">#5A3714</color>
+    <color name="lh_widget_pill_alert_text">#F6DFC6</color>
+    <color name="lh_widget_text_primary">#E4E9E3</color>
+    <color name="lh_widget_text_secondary">#A6B0A5</color>
+    <color name="lh_widget_accent">#9ACFA5</color>
+</resources>

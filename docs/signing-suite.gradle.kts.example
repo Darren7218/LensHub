@@ -1,0 +1,40 @@
+// Unified personal suite signing snippet (opt-in, safe fallback to local debug.keystore).
+// Run `pwsh ./tools/lensdeck.ps1 sign-studio` once to generate ~/.android/lens-suite.jks
+// and ~/.android/lens-suite.properties outside Git.
+//
+// In GitHub Actions CI, decode LENS_KEYSTORE_BASE64 to a temp file and export:
+//   LENS_KEYSTORE_PATH, LENS_KEYSTORE_PASSWORD, LENS_KEY_ALIAS, LENS_KEY_PASSWORD
+//
+// IMPORTANT: All *Lens apps MUST share the exact same certificate so Android grants
+// `com.lenshub.permission.BRIDGE` (signature-level) and allows in-place updates.
+// Switching from debug.keystore to lens-suite.jks requires a one-time:
+//   1. Back up all apps into LensVault / .lensbundle
+//   2. Uninstall debug-signed apps
+//   3. Install unified-signed APKs
+//   4. Restore via LensHub's guided restore checklist (ACTION_RESTORE_BACKUP)
+
+import java.util.Properties
+
+val suiteProps = Properties().apply {
+    val f = File(System.getProperty("user.home"), ".android/lens-suite.properties")
+    if (f.isFile) f.inputStream().use { load(it) }
+}
+val ksPath: String? = System.getenv("LENS_KEYSTORE_PATH") ?: suiteProps.getProperty("storeFile")
+val hasUnifiedKs = !ksPath.isNullOrBlank() && File(ksPath).isFile
+
+// Inside android { ... }:
+// signingConfigs {
+//     if (hasUnifiedKs) {
+//         create("lensSuite") {
+//             storeFile = File(ksPath!!)
+//             storePassword = System.getenv("LENS_KEYSTORE_PASSWORD") ?: suiteProps.getProperty("storePassword")
+//             keyAlias = System.getenv("LENS_KEY_ALIAS") ?: suiteProps.getProperty("keyAlias")
+//             keyPassword = System.getenv("LENS_KEY_PASSWORD") ?: suiteProps.getProperty("keyPassword")
+//         }
+//     }
+// }
+// buildTypes {
+//     release {
+//         signingConfig = if (hasUnifiedKs) signingConfigs.getByName("lensSuite") else signingConfigs.getByName("debug")
+//     }
+// }

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="sc_updates"
+        android:shortcutLongLabel="@string/shortcut_updates_long"
+        android:shortcutShortLabel="@string/shortcut_updates_short">
+        <intent
+            android:action="com.lenshub.app.action.OPEN_UPDATES"
+            android:targetClass="com.lenshub.app.MainActivity"
+            android:targetPackage="com.lenshub.app" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="sc_vault"
+        android:shortcutLongLabel="@string/shortcut_vault_long"
+        android:shortcutShortLabel="@string/shortcut_vault_short">
+        <intent
+            android:action="com.lenshub.app.action.OPEN_VAULT"
+            android:targetClass="com.lenshub.app.MainActivity"
+            android:targetPackage="com.lenshub.app" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="sc_bridge"
+        android:shortcutLongLabel="@string/shortcut_bridge_long"
+        android:shortcutShortLabel="@string/shortcut_bridge_short">
+        <intent
+            android:action="com.lenshub.app.action.OPEN_BRIDGE"
+            android:targetClass="com.lenshub.app.MainActivity"
+            android:targetPackage="com.lenshub.app" />
+    </shortcut>
+</shortcuts>
