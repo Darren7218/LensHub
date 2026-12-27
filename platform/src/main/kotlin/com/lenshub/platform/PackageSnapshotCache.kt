@@ -35,10 +35,10 @@ class PackageSnapshotCache @Inject constructor(
             val info = packageInspector.inspectInstalled(app)
             installedMap[app.id] = info
             if (info.isInstalled) {
-                val capable = bridgeDispatcher.isBridgeCapable(app.packageName, LensBridgeProtocol.ACTION_EXPORT_BACKUP) ||
-                    bridgeDispatcher.isBridgeCapable(app.packageName, LensBridgeProtocol.ACTION_REQUEST_SUMMARY) ||
-                    bridgeDispatcher.isBridgeCapable(app.packageName, LensBridgeProtocol.ACTION_IMPORT_EXPENSE)
-                if (capable) bridgeReady.add(app.packageName)
+                val capable = bridgeDispatcher.isBridgeCapable(info.packageName, LensBridgeProtocol.ACTION_EXPORT_BACKUP) ||
+                    bridgeDispatcher.isBridgeCapable(info.packageName, LensBridgeProtocol.ACTION_REQUEST_SUMMARY) ||
+                    bridgeDispatcher.isBridgeCapable(info.packageName, LensBridgeProtocol.ACTION_IMPORT_EXPENSE)
+                if (capable) bridgeReady.add(info.packageName)
             }
         }
         _snapshot.value = PackageSnapshot(

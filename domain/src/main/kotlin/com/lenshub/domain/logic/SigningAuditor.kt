@@ -27,7 +27,7 @@ object SigningAuditor {
             AppSigningAudit(
                 appId = item.descriptor.id,
                 displayName = item.descriptor.displayName,
-                packageName = item.descriptor.packageName,
+                packageName = inst.packageName.ifBlank { item.descriptor.packageName },
                 status = status,
                 installedSha256 = inst.signingCertSha256
             )

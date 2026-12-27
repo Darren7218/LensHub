@@ -347,7 +347,9 @@ fun DashboardScreen(
                 TimelineAlertCard(
                     alert = alert,
                     onOpen = {
-                        BuiltInSuite.byId(alert.appId)?.let { onLaunchApp(it.packageName) }
+                        val pkg = state.suiteItems.find { it.descriptor.id == alert.appId }?.installed?.packageName
+                            ?: BuiltInSuite.byId(alert.appId)?.packageName
+                        if (pkg != null) onLaunchApp(pkg)
                     },
                     onDismiss = { onDismissAlert(alert.id) }
                 )
@@ -366,10 +368,10 @@ fun DashboardScreen(
                 item = item,
                 onClick = {
                     if (item.hasUpdate) onOpenUpdates()
-                    else if (item.installed.isInstalled) onLaunchApp(item.descriptor.packageName)
+                    else if (item.installed.isInstalled) onLaunchApp(item.installed.packageName)
                     else onOpenUpdates()
                 },
-                onLaunch = { onLaunchApp(item.descriptor.packageName) }
+                onLaunch = { onLaunchApp(item.installed.packageName) }
             )
         }
 

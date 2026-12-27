@@ -157,7 +157,7 @@ class BackupFreshnessWorker @AssistedInject constructor(
         val thresholdMs = settings.staleBackupDays * 86_400_000L
 
         val staleApps = appRegistry.getApps()
-            .filter { it.enabled && it.hasBackupSupport && packageInspector.isPackageInstalled(it.packageName) }
+            .filter { it.enabled && it.hasBackupSupport && packageInspector.inspectInstalled(it).isInstalled }
             .filter { app ->
                 val latest = artifacts
                     .filter { it.appId == app.id }
@@ -263,10 +263,10 @@ class SuiteAutoBackupWorker @AssistedInject constructor(
         alertRepository.pruneExpired()
 
         val apps = appRegistry.getApps().filter {
-            it.enabled &&
-                it.hasBackupSupport &&
-                packageInspector.isPackageInstalled(it.packageName) &&
-                bridgeDispatcher.isBridgeCapable(it.packageName, LensBridgeProtocol.ACTION_EXPORT_BACKUP)
+            if (!it.enabled || !it.hasBackupSupport) return@filter false
+            val installed = packageInspector.inspectInstalled(it)
+            installed.isInstalled &&
+                bridgeDispatcher.isBridgeCapable(installed.packageName, LensBridgeProtocol.ACTION_EXPORT_BACKUP)
         }
         if (apps.isEmpty()) return Result.success()
 

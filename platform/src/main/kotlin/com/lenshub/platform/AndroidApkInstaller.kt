@@ -61,10 +61,10 @@ class AndroidApkInstaller @Inject constructor(
             )
             return
         }
-        if (archiveInfo.packageName != app.packageName) {
+        if (!app.matchesPackage(archiveInfo.packageName)) {
             _installState.value = InstallProgressState.Failed(
                 app.id,
-                "Package mismatch: expected ${app.packageName}, got ${archiveInfo.packageName}."
+                "Package mismatch: expected ${app.candidatePackageNames.joinToString(" or ")}, got ${archiveInfo.packageName}."
             )
             return
         }
@@ -90,7 +90,7 @@ class AndroidApkInstaller @Inject constructor(
             runCatching {
                 val installer = context.packageManager.packageInstaller
                 val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
-                    setAppPackageName(app.packageName)
+                    setAppPackageName(archiveInfo.packageName)
                     setSize(apkFile.length())
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                         setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)

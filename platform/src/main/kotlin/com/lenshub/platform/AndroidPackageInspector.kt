@@ -28,16 +28,18 @@ class AndroidPackageInspector @Inject constructor(
 
     override fun inspectInstalled(descriptor: LensAppDescriptor): InstalledAppInfo {
         val pm = context.packageManager
-        val info = queryPackageInfo(pm, descriptor.packageName)
-            ?: return InstalledAppInfo(packageName = descriptor.packageName, isInstalled = false)
-        return InstalledAppInfo(
-            packageName = descriptor.packageName,
-            isInstalled = true,
-            versionName = info.versionName,
-            versionCode = info.longVersionCode,
-            lastUpdateTimeMs = info.lastUpdateTime,
-            signingCertSha256 = extractFirstSignerSha256(info)
-        )
+        for (pkg in descriptor.candidatePackageNames) {
+            val info = queryPackageInfo(pm, pkg) ?: continue
+            return InstalledAppInfo(
+                packageName = pkg,
+                isInstalled = true,
+                versionName = info.versionName,
+                versionCode = info.longVersionCode,
+                lastUpdateTimeMs = info.lastUpdateTime,
+                signingCertSha256 = extractFirstSignerSha256(info)
+            )
+        }
+        return InstalledAppInfo(packageName = descriptor.packageName, isInstalled = false)
     }
 
     override fun inspectApkArchive(apkFile: File): ApkArchiveInfo? {

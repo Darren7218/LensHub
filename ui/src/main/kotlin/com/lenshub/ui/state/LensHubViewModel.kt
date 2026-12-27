@@ -255,7 +255,7 @@ class LensHubViewModel @Inject constructor(
                 isBackupStale = isStale,
                 cachedApks = extras.cacheMap[desc.id].orEmpty(),
                 summary = bridge.summaries[desc.id],
-                bridgeReady = desc.packageName in pkgSnap.bridgeReadyPackages
+                bridgeReady = installed.packageName in pkgSnap.bridgeReadyPackages
             )
         }
 
@@ -796,7 +796,7 @@ class LensHubViewModel @Inject constructor(
         suiteBridgeRepository.clearBackupProgress()
         var triggered = 0
         for (app in targets) {
-            if (!bridgeDispatcher.isBridgeCapable(app.packageName, LensBridgeProtocol.ACTION_EXPORT_BACKUP)) continue
+            if (app.candidatePackageNames.none { bridgeDispatcher.isBridgeCapable(it, LensBridgeProtocol.ACTION_EXPORT_BACKUP) }) continue
             vaultRepository.createBackupTargetUri(app).onSuccess { targetUri ->
                 val reqId = "${app.id}_${System.currentTimeMillis()}"
                 suiteBridgeRepository.recordBackupTriggered(app)

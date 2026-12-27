@@ -42,7 +42,7 @@ abstract class BaseLensHubWidgetProvider : AppWidgetProvider() {
                 try {
                     val apps = appRegistry.getApps().filter { it.enabled && it.id != "lenshub" }
                     for (app in apps) {
-                        if (packageInspector.isPackageInstalled(app.packageName)) {
+                        if (packageInspector.inspectInstalled(app).isInstalled) {
                             bridgeDispatcher.requestSummaryPulse(app)
                         }
                     }

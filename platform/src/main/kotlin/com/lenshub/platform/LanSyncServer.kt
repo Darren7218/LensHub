@@ -247,7 +247,7 @@ class LanSyncServer @Inject constructor(
                 JSONObject()
                     .put("id", a.id)
                     .put("name", a.displayName)
-                    .put("package", a.packageName)
+                    .put("package", inst.packageName.ifBlank { a.packageName })
                     .put("installed", inst.isInstalled)
                     .put("versionName", inst.versionName ?: "")
                     .put("versionCode", inst.versionCode)
@@ -285,10 +285,10 @@ class LanSyncServer @Inject constructor(
 
     private suspend fun handleTriggerBackup(output: BufferedOutputStream) {
         val apps = appRegistry.getApps().filter {
-            it.enabled &&
-                it.hasBackupSupport &&
-                packageInspector.isPackageInstalled(it.packageName) &&
-                bridgeDispatcher.isBridgeCapable(it.packageName, LensBridgeProtocol.ACTION_EXPORT_BACKUP)
+            if (!it.enabled || !it.hasBackupSupport) return@filter false
+            val installed = packageInspector.inspectInstalled(it)
+            installed.isInstalled &&
+                bridgeDispatcher.isBridgeCapable(installed.packageName, LensBridgeProtocol.ACTION_EXPORT_BACKUP)
         }
         var triggered = 0
         for (app in apps) {

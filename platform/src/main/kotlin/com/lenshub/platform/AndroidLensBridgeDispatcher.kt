@@ -27,8 +27,11 @@ class AndroidLensBridgeDispatcher @Inject constructor(
     }
 
     override fun requestSummaryPulse(app: LensAppDescriptor): Boolean {
-        val receivers = resolveReceivers(app.packageName, LensBridgeProtocol.ACTION_REQUEST_SUMMARY)
-        if (receivers.isEmpty()) return false
+        val receivers = app.candidatePackageNames
+            .asSequence()
+            .map { resolveReceivers(it, LensBridgeProtocol.ACTION_REQUEST_SUMMARY) }
+            .firstOrNull { it.isNotEmpty() }
+            ?: return false
         for (ri in receivers) {
             val intent = Intent(LensBridgeProtocol.ACTION_REQUEST_SUMMARY).apply {
                 setClassName(ri.activityInfo.packageName, ri.activityInfo.name)
@@ -45,11 +48,15 @@ class AndroidLensBridgeDispatcher @Inject constructor(
         targetUri: String,
         requestId: String
     ): Boolean {
-        val receivers = resolveReceivers(app.packageName, LensBridgeProtocol.ACTION_EXPORT_BACKUP)
-        if (receivers.isEmpty()) return false
+        val receivers = app.candidatePackageNames
+            .asSequence()
+            .map { resolveReceivers(it, LensBridgeProtocol.ACTION_EXPORT_BACKUP) }
+            .firstOrNull { it.isNotEmpty() }
+            ?: return false
         val uri = Uri.parse(targetUri)
         val grantFlags = Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION
-        runCatching { context.grantUriPermission(app.packageName, uri, grantFlags) }
+        val targetPkg = receivers.first().activityInfo.packageName
+        runCatching { context.grantUriPermission(targetPkg, uri, grantFlags) }
         for (ri in receivers) {
             val intent = Intent(LensBridgeProtocol.ACTION_EXPORT_BACKUP).apply {
                 setClassName(ri.activityInfo.packageName, ri.activityInfo.name)
@@ -83,33 +90,40 @@ class AndroidLensBridgeDispatcher @Inject constructor(
     override fun launchGuidedRestore(app: LensAppDescriptor, backupUri: String): Boolean {
         val uri = Uri.parse(backupUri)
         val grantFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION
-        runCatching { context.grantUriPermission(app.packageName, uri, grantFlags) }
 
-        val actIntent = Intent(LensBridgeProtocol.ACTION_RESTORE_BACKUP).apply {
-            setPackage(app.packageName)
-            setDataAndType(uri, "*/*")
-            clipData = ClipData.newRawUri("restore", uri)
-            addFlags(grantFlags or Intent.FLAG_ACTIVITY_NEW_TASK)
-            putExtra(LensBridgeProtocol.EXTRA_APP_ID, app.id)
-            putExtra(LensBridgeProtocol.EXTRA_TARGET_URI, uri)
-            putExtra(LensBridgeProtocol.EXTRA_REPLY_PACKAGE, context.packageName)
-        }
-        val actResolved = runCatching {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                context.packageManager.queryIntentActivities(actIntent, PackageManager.ResolveInfoFlags.of(0L))
-            } else {
-                @Suppress("DEPRECATION")
-                context.packageManager.queryIntentActivities(actIntent, 0)
+        for (pkg in app.candidatePackageNames) {
+            val actIntent = Intent(LensBridgeProtocol.ACTION_RESTORE_BACKUP).apply {
+                setPackage(pkg)
+                setDataAndType(uri, "*/*")
+                clipData = ClipData.newRawUri("restore", uri)
+                addFlags(grantFlags or Intent.FLAG_ACTIVITY_NEW_TASK)
+                putExtra(LensBridgeProtocol.EXTRA_APP_ID, app.id)
+                putExtra(LensBridgeProtocol.EXTRA_TARGET_URI, uri)
+                putExtra(LensBridgeProtocol.EXTRA_REPLY_PACKAGE, context.packageName)
             }
-        }.getOrDefault(emptyList())
-        if (actResolved.isNotEmpty()) {
-            val ri = actResolved.first()
-            actIntent.setClassName(ri.activityInfo.packageName, ri.activityInfo.name)
-            return runCatching { context.startActivity(actIntent) }.isSuccess
+            val actResolved = runCatching {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    context.packageManager.queryIntentActivities(actIntent, PackageManager.ResolveInfoFlags.of(0L))
+                } else {
+                    @Suppress("DEPRECATION")
+                    context.packageManager.queryIntentActivities(actIntent, 0)
+                }
+            }.getOrDefault(emptyList())
+            if (actResolved.isNotEmpty()) {
+                val ri = actResolved.first()
+                runCatching { context.grantUriPermission(ri.activityInfo.packageName, uri, grantFlags) }
+                actIntent.setClassName(ri.activityInfo.packageName, ri.activityInfo.name)
+                return runCatching { context.startActivity(actIntent) }.isSuccess
+            }
         }
 
-        val receivers = resolveReceivers(app.packageName, LensBridgeProtocol.ACTION_RESTORE_BACKUP)
+        val receivers = app.candidatePackageNames
+            .asSequence()
+            .map { resolveReceivers(it, LensBridgeProtocol.ACTION_RESTORE_BACKUP) }
+            .firstOrNull { it.isNotEmpty() }
+            .orEmpty()
         if (receivers.isNotEmpty()) {
+            runCatching { context.grantUriPermission(receivers.first().activityInfo.packageName, uri, grantFlags) }
             for (ri in receivers) {
                 val intent = Intent(LensBridgeProtocol.ACTION_RESTORE_BACKUP).apply {
                     setClassName(ri.activityInfo.packageName, ri.activityInfo.name)
@@ -124,7 +138,10 @@ class AndroidLensBridgeDispatcher @Inject constructor(
             }
             return true
         }
-        val launch = context.packageManager.getLaunchIntentForPackage(app.packageName) ?: return false
+        val launch = app.candidatePackageNames
+            .asSequence()
+            .mapNotNull { context.packageManager.getLaunchIntentForPackage(it) }
+            .firstOrNull() ?: return false
         launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         return runCatching { context.startActivity(launch) }.isSuccess
     }

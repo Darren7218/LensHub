@@ -53,10 +53,10 @@ class LensHubTileService : TileService() {
             var triggered = 0
             if (!settings.vaultTreeUri.isNullOrBlank()) {
                 val targets = appRegistry.getApps().filter {
-                    it.enabled &&
-                        it.hasBackupSupport &&
-                        packageInspector.isPackageInstalled(it.packageName) &&
-                        bridgeDispatcher.isBridgeCapable(it.packageName, LensBridgeProtocol.ACTION_EXPORT_BACKUP)
+                    if (!it.enabled || !it.hasBackupSupport) return@filter false
+                    val installed = packageInspector.inspectInstalled(it)
+                    installed.isInstalled &&
+                        bridgeDispatcher.isBridgeCapable(installed.packageName, LensBridgeProtocol.ACTION_EXPORT_BACKUP)
                 }
                 for (target in targets) {
                     val uri = vaultRepository.createBackupTargetUri(target).getOrNull() ?: continue

@@ -46,6 +46,9 @@ data class LensAppDescriptor(
     val fullRepo: String get() = "$githubOwner/$githubRepo".trim('/')
     val hasGitHubRepo: Boolean get() = githubOwner.isNotBlank() && githubRepo.isNotBlank()
     val hasBackupSupport: Boolean get() = backupFormat != BackupFormatKind.NONE
+    val candidatePackageNames: List<String>
+        get() = listOfNotNull(packageName, previewPackageName?.takeIf { it.isNotBlank() }).distinct()
+    fun matchesPackage(pkg: String): Boolean = pkg in candidatePackageNames
 }
 
 object BuiltInSuite {
