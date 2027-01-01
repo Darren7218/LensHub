@@ -22,6 +22,7 @@ enum class BackupFormatKind {
 @Serializable
 enum class AppCategory(val label: String) {
     LENS_SUITE("Lens Suite"),
+    GAMING("Gaming"),
     READING("Reading"),
     TOOLS("Tools"),
     WEAR_OS("Wear OS"),
@@ -88,6 +89,7 @@ object BuiltInSuite {
     const val BATTERYLENS_PACKAGE = "com.darren.batterylens"
     const val STORAGELENS_PACKAGE = "com.example.storagelens"
     const val LEGADO_PACKAGE = "com.legado.app.release"
+    const val DROIDDECK_PACKAGE = "com.droiddeck.launcher"
     const val BATTERY_COMPANION_PACKAGE = "com.example.batterycompanion"
     const val LUNAR_COMPLICATION_PACKAGE = "com.example.lunarcomplication"
     const val CINNAMOROLL_FACE_PACKAGE = "com.cinnamoroll.watch8classic"
@@ -123,6 +125,24 @@ object BuiltInSuite {
             accentHex = 0xFF8E4A49L,
             subtitle = "Legado 3.0 book reader fork & bookshelf backups",
             category = AppCategory.READING
+        ),
+        LensAppDescriptor(
+            id = "droiddeck",
+            displayName = "DroidDeck",
+            packageName = DROIDDECK_PACKAGE,
+            altPackageNames = listOf(
+                "com.antutu.benchmark.full",
+                "com.ludashi.benchmark",
+                "com.tencent.ig"
+            ),
+            platform = AppPlatform.ANDROID,
+            githubOwner = "Darren7218",
+            githubRepo = "DroidDeck",
+            backupFormat = BackupFormatKind.NONE,
+            accentHex = 0xFF1E3A5FL,
+            subtitle = "ARM64 Steam & Proton launcher (GitLab 0.9.2 mirror)",
+            category = AppCategory.GAMING,
+            assetFilterRegex = """^DroidDeck-[0-9.]+\.apk$"""
         ),
         LensAppDescriptor(
             id = "moneylens",

@@ -269,7 +269,10 @@ class LensHubViewModel @Inject constructor(
             )
         }
 
-        val signingAudits = SigningAuditor.audit(pkgSnap.ownCertSha256, items.filter { it.descriptor.id != "lenshub" })
+        val signingAudits = SigningAuditor.audit(
+            pkgSnap.ownCertSha256,
+            items.filter { it.descriptor.id != "lenshub" && it.descriptor.category == AppCategory.LENS_SUITE }
+        )
         val statefulInstalled = items.filter { it.descriptor.hasBackupSupport && it.installed.isInstalled }
         val validCount = statefulInstalled.count { item ->
             val s = item.latestBackup?.validationStatus

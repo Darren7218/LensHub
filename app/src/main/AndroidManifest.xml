@@ -30,6 +30,10 @@
         <package android:name="com.legado.app.debug" />
         <package android:name="io.legado.app" />
         <package android:name="io.legado.app.release" />
+        <package android:name="com.droiddeck.launcher" />
+        <package android:name="com.antutu.benchmark.full" />
+        <package android:name="com.ludashi.benchmark" />
+        <package android:name="com.tencent.ig" />
         <package android:name="com.example.batterycompanion" />
         <package android:name="com.example.lunarcomplication" />
         <package android:name="com.cinnamoroll.watch8classic" />

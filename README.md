@@ -1,18 +1,18 @@
-# DarrenHub (v5.0)
+# DarrenHub (v5.1)
 
-General personal app store, updater, backup vault, and control plane for Darren's Android & Wear OS apps — including the `*Lens` suite (`MoneyLens`, `CarLens`, `DealLens`, `CareerLens`, `BatteryLens` / `.preview33`, `StorageLens`), the **Legado fork** (`Darren7218/legado`, `app-app-release.apk` + ZIP backups), Wear OS companions (`Battery Companion`, `Lunar Date`), local Watch8 Classic watch faces (`Cinnamoroll`, `Gardevoir`), plus **GitHub repo auto-discovery** and **local APK sideload/import**.
+General personal app store, updater, backup vault, and control plane for Darren's Android & Wear OS apps — including the `*Lens` suite (`MoneyLens`, `CarLens`, `DealLens`, `CareerLens`, `BatteryLens` / `.preview33`, `StorageLens`), **DroidDeck** (`Darren7218/DroidDeck`, GitLab `0.9.2` mirror), the **Legado fork** (`Darren7218/legado`, `app-app-release.apk` + ZIP backups), Wear OS companions (`Battery Companion`, `Lunar Date`), local Watch8 Classic watch faces (`Cinnamoroll`, `Gardevoir`), plus **GitHub repo auto-discovery** and **local APK sideload/import**.
 
 > **Package identity:** DarrenHub keeps `applicationId = "com.lenshub.app"` and `com.lenshub.permission.BRIDGE` so all existing `*Lens` companion apps stay connected without reinstalling.
 
 Every data-bearing `*Lens` app remains **100% offline** (no `INTERNET` permission); `DarrenHub` handles GitHub Release updates (including self-updates), repo auto-discovery, local APK importing/caching, streaming backup verification (including Legado backup ZIPs) and `.lensbundle` archives with recoverable Recovery Keys, signature-protected `lens-bridge-v3` IPC, expense bridging, TLS LAN sync with Windows, Watch8 Wireless ADB pushing, and configurable home-screen widgets.
 
-## Features (v5.0 · General App Store & Hub)
+## Features (v5.1 · General App Store & Hub)
 
 - **Store Home (`Store` tab):**
-  - Searchable catalog across categories (`Lens Suite`, `Reading`, `Tools`, `Wear OS`, `Watch Faces`, `Other`) with `All` / `Installed` / `Updates` quick filters and 1-tap `Update`, `Get`, `Push`, `APK`, and `Open` buttons.
+  - Searchable catalog across categories (`Lens Suite`, `Gaming`, `Reading`, `Tools`, `Wear OS`, `Watch Faces`, `Other`) with `All` / `Installed` / `Updates` quick filters and 1-tap `Update`, `Get`, `Push`, `APK`, and `Open` buttons.
   - **Discover GitHub Apps:** Scans any GitHub owner/org (default `Darren7218`) for non-archived repos publishing `.apk` releases (including forks like `legado`) and adds them in 1 tap; auto-learns the real Android `packageName` on first download.
   - **Local APK Import:** SAF `.apk` importer matches existing apps (including `previewPackageName` & `altPackageNames`), caches Watch8 Classic APKs/watch faces for direct Watch ADB push, or registers unknown standalone APKs into the catalog automatically.
-  - **Built-in Catalog:** `DarrenHub`, `Legado (Fork)`, `MoneyLens`, `CarLens`, `DealLens`, `CareerLens`, `BatteryLens` (with `.preview33` fallback), `StorageLens`, `Battery Companion`, `Lunar Date`, `Cinnamoroll Face`, and `Gardevoir Face`.
+  - **Built-in Catalog (13 apps/faces):** `DarrenHub`, `DroidDeck` (defaults to standard `DroidDeck-0.9.2.apk`; `-antutu`, `-ludashi`, and `-pubg` variants available via **APKs**), `Legado (Fork)`, `MoneyLens`, `CarLens`, `DealLens`, `CareerLens`, `BatteryLens` (with `.preview33` fallback), `StorageLens`, `Battery Companion`, `Lunar Date`, `Cinnamoroll Face`, and `Gardevoir Face`.
 
 - **Hardening & Disaster Recovery (`v4.0`):**
   - **Recoverable Auto-Bundle Recovery Key & Emergency Recovery Kit:** Human-readable Crockford Base32 key (`LENS-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX`), QR code + `.txt` export + acknowledgement banner + key rotation + non-destructive *Bit-Rot Check*.

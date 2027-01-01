@@ -137,4 +137,30 @@ class DarrenHubStoreTest {
         assertEquals("legado_fork_2", StoreFilter.slugifyRepo("Legado-Fork 2!"))
         assertEquals("app", StoreFilter.slugifyRepo("---"))
     }
+
+    @Test
+    fun droidDeckSelectsStandardApkAndMatchesAllSpoofedPackages() {
+        val dd = BuiltInSuite.byId("droiddeck")!!
+        assertEquals("Darren7218", dd.githubOwner)
+        assertEquals("DroidDeck", dd.githubRepo)
+        assertEquals(AppCategory.GAMING, dd.category)
+        assertTrue(dd.matchesPackage("com.droiddeck.launcher"))
+        assertTrue(dd.matchesPackage("com.antutu.benchmark.full"))
+        assertTrue(dd.matchesPackage("com.ludashi.benchmark"))
+        assertTrue(dd.matchesPackage("com.tencent.ig"))
+        assertEquals("droiddeck", BuiltInSuite.byPackage("com.antutu.benchmark.full")?.id)
+
+        val selected = AssetSelector.selectBestApk(
+            assets = listOf(
+                ReleaseAsset("DroidDeck-0.9.2-antutu.apk", "https://example.com/antutu.apk", sizeBytes = 110L),
+                ReleaseAsset("DroidDeck-0.9.2-ludashi.apk", "https://example.com/ludashi.apk", sizeBytes = 110L),
+                ReleaseAsset("DroidDeck-0.9.2-pubg.apk", "https://example.com/pubg.apk", sizeBytes = 110L),
+                ReleaseAsset("DroidDeck-0.9.2.apk", "https://example.com/std.apk", sizeBytes = 110L)
+            ),
+            deviceAbis = listOf("arm64-v8a"),
+            platform = AppPlatform.ANDROID,
+            assetFilterRegex = dd.assetFilterRegex
+        )
+        assertEquals("DroidDeck-0.9.2.apk", selected?.name)
+    }
 }
