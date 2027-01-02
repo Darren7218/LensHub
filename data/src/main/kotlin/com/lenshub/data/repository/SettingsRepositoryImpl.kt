@@ -55,6 +55,10 @@ class SettingsRepositoryImpl @Inject constructor(
         val LAST_RELEASE_CHECK_MS = longPreferencesKey("last_release_check_ms")
         val WATCH_ADB_ADDRESS = stringPreferencesKey("watch_adb_address")
         val GITHUB_DISCOVER_OWNER = stringPreferencesKey("github_discover_owner")
+        val WIFI_ONLY_LARGE_DL = booleanPreferencesKey("wifi_only_large_dl")
+        val AUTO_BACKUP_BEFORE_UPDATE = booleanPreferencesKey("auto_backup_before_update")
+        val DRIVERS_TREE_URI = stringPreferencesKey("drivers_tree_uri")
+        val DRIVERS_DISPLAY_NAME = stringPreferencesKey("drivers_display_name")
     }
 
     override fun observeSettings(): Flow<AppSettings> =
@@ -166,6 +170,26 @@ class SettingsRepositoryImpl @Inject constructor(
         context.lensHubDataStore.edit { it[Keys.GITHUB_DISCOVER_OWNER] = owner.trim().ifBlank { "Darren7218" } }
     }
 
+    override suspend fun setWifiOnlyLargeDownloads(enabled: Boolean) {
+        context.lensHubDataStore.edit { it[Keys.WIFI_ONLY_LARGE_DL] = enabled }
+    }
+
+    override suspend fun setAutoBackupBeforeUpdate(enabled: Boolean) {
+        context.lensHubDataStore.edit { it[Keys.AUTO_BACKUP_BEFORE_UPDATE] = enabled }
+    }
+
+    override suspend fun setDriversTree(uri: String?, displayName: String?) {
+        context.lensHubDataStore.edit { prefs ->
+            if (uri.isNullOrBlank()) {
+                prefs.remove(Keys.DRIVERS_TREE_URI)
+                prefs.remove(Keys.DRIVERS_DISPLAY_NAME)
+            } else {
+                prefs[Keys.DRIVERS_TREE_URI] = uri
+                prefs[Keys.DRIVERS_DISPLAY_NAME] = displayName ?: "Drivers"
+            }
+        }
+    }
+
     override suspend fun setLastReleaseCheckMs(epochMs: Long) {
         context.lensHubDataStore.edit { it[Keys.LAST_RELEASE_CHECK_MS] = epochMs }
     }
@@ -214,6 +238,10 @@ class SettingsRepositoryImpl @Inject constructor(
         lastReleaseCheckMs = this[Keys.LAST_RELEASE_CHECK_MS] ?: 0L,
         watchAdbAddress = this[Keys.WATCH_ADB_ADDRESS] ?: "192.168.1.50:5555",
         githubDiscoverOwner = this[Keys.GITHUB_DISCOVER_OWNER] ?: "Darren7218",
+        wifiOnlyLargeDownloads = this[Keys.WIFI_ONLY_LARGE_DL] ?: false,
+        autoBackupBeforeUpdate = this[Keys.AUTO_BACKUP_BEFORE_UPDATE] ?: false,
+        driversTreeUri = this[Keys.DRIVERS_TREE_URI],
+        driversDisplayName = this[Keys.DRIVERS_DISPLAY_NAME],
         deviceAbis = Build.SUPPORTED_ABIS.toList()
     )
 

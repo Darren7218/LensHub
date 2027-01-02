@@ -1,18 +1,27 @@
-# DarrenHub (v5.1)
+# DarrenHub (v6.0)
 
-General personal app store, updater, backup vault, and control plane for Darren's Android & Wear OS apps — including the `*Lens` suite (`MoneyLens`, `CarLens`, `DealLens`, `CareerLens`, `BatteryLens` / `.preview33`, `StorageLens`), **DroidDeck** (`Darren7218/DroidDeck`, GitLab `0.9.2` mirror), the **Legado fork** (`Darren7218/legado`, `app-app-release.apk` + ZIP backups), Wear OS companions (`Battery Companion`, `Lunar Date`), local Watch8 Classic watch faces (`Cinnamoroll`, `Gardevoir`), plus **GitHub repo auto-discovery** and **local APK sideload/import**.
+General personal app store, multi-source updater, GPU driver manager, backup vault, and control plane for Darren's Android & Wear OS apps — including the `*Lens` suite (`MoneyLens`, `CarLens`, `DealLens`, `CareerLens`, `BatteryLens` / `.preview33`, `StorageLens`), **DroidDeck** (native GitLab `droiddeck/DroidDeck` API + `Darren7218/DroidDeck` GitHub mirror fallback), the **Legado fork** (`Darren7218/legado`, `app-app-release.apk` + deep ZIP backup stats), **Adreno/Turnip GPU drivers** (`K11MCH1/AdrenoToolsDrivers` + optional non-Adreno), Wear OS companions (`Battery Companion`, `Lunar Date`), local Watch8 Classic watch faces (`Cinnamoroll`, `Gardevoir`), plus **GitHub repo auto-discovery**, **portable catalog export/import**, and **local APK sideload/import**.
 
 > **Package identity:** DarrenHub keeps `applicationId = "com.lenshub.app"` and `com.lenshub.permission.BRIDGE` so all existing `*Lens` companion apps stay connected without reinstalling.
 
 Every data-bearing `*Lens` app remains **100% offline** (no `INTERNET` permission); `DarrenHub` handles GitHub Release updates (including self-updates), repo auto-discovery, local APK importing/caching, streaming backup verification (including Legado backup ZIPs) and `.lensbundle` archives with recoverable Recovery Keys, signature-protected `lens-bridge-v3` IPC, expense bridging, TLS LAN sync with Windows, Watch8 Wireless ADB pushing, and configurable home-screen widgets.
 
-## Features (v5.1 · General App Store & Hub)
+## Features (v6.0 · Multi-Source Store, Resumable Downloads & Driver Hub)
 
+- **Multi-Source Engine (`GitHub`, `GitLab`, `Direct URL`, `Local APK`):**
+  - Native **GitLab Releases API v4** (`GitLabReleaseParser` + `MultiSourceReleaseClient`) — `DroidDeck` pulls straight from `gitlab.com/droiddeck/DroidDeck` with automatic fallback to `Darren7218/DroidDeck`!
+  - Full **Edit Source** dialog for any app, plus **Export / Import `darrenhub-catalog.json`**.
+- **Resumable Downloads & App Detail Sheet:**
+  - HTTP **`Range` / `206 Partial Content` resumable downloader** (`ResumableDownloader`) with `.part`/`.meta` sidecars, live speed (MB/s), **Pause / Resume / Cancel**, and auto-cleanup of orphaned `.part` files (>7 days).
+  - Rich **`AppDetailDialog`**: star favorites, **variant picker** (`DroidDeck` standard / `-antutu` / `-ludashi` / `-pubg`), **TOFU certificate pinning** for third-party/forked apps (`TrustPinEvaluator`), release notes, backup summary, Watch8 push history, `Open`, `App Info`, `Edit Source`, and `Uninstall`.
+- **GPU / Turnip Driver Hub:**
+  - Tracks **`K11MCH1/AdrenoToolsDrivers`** (recommended for Galaxy S25 Ultra Adreno 830) and optional **`The412Banner/droiddeck-nonadreno-drivers`**, saving `.adpkg.zip` / `.zip` drivers directly to a SAF folder with SHA-256 verification.
 - **Store Home (`Store` tab):**
-  - Searchable catalog across categories (`Lens Suite`, `Gaming`, `Reading`, `Tools`, `Wear OS`, `Watch Faces`, `Other`) with `All` / `Installed` / `Updates` quick filters and 1-tap `Update`, `Get`, `Push`, `APK`, and `Open` buttons.
-  - **Discover GitHub Apps:** Scans any GitHub owner/org (default `Darren7218`) for non-archived repos publishing `.apk` releases (including forks like `legado`) and adds them in 1 tap; auto-learns the real Android `packageName` on first download.
-  - **Local APK Import:** SAF `.apk` importer matches existing apps (including `previewPackageName` & `altPackageNames`), caches Watch8 Classic APKs/watch faces for direct Watch ADB push, or registers unknown standalone APKs into the catalog automatically.
-  - **Built-in Catalog (13 apps/faces):** `DarrenHub`, `DroidDeck` (defaults to standard `DroidDeck-0.9.2.apk`; `-antutu`, `-ludashi`, and `-pubg` variants available via **APKs**), `Legado (Fork)`, `MoneyLens`, `CarLens`, `DealLens`, `CareerLens`, `BatteryLens` (with `.preview33` fallback), `StorageLens`, `Battery Companion`, `Lunar Date`, `Cinnamoroll Face`, and `Gardevoir Face`.
+  - Searchable catalog across categories (`Lens Suite`, `Gaming`, `Reading`, `Tools`, `Wear OS`, `Watch Faces`, `Other`) with `All` / `Installed` / `Updates` quick filters, 2×2 action bar (`Sync Sources`, `Discover`, `Import APK`, `GPU Drivers`), and 1-tap `Update`, `Get`, `Push`, `APK`, and `Open` buttons.
+  - **Built-in Catalog (13 apps/faces):** `DarrenHub`, `DroidDeck`, `Legado (Fork)`, `MoneyLens`, `CarLens`, `DealLens`, `CareerLens`, `BatteryLens` (with `.preview33` fallback), `StorageLens`, `Battery Companion`, `Lunar Date`, `Cinnamoroll Face`, and `Gardevoir Face`.
+- **Hardening, Icon & CLI v3:**
+  - New **DarrenHub** adaptive icon + One UI monochrome layer; `LAN Console v3` PIN rate-limiting (5 failures → 60s `429` lockout) + `/api/catalog` export; `tools/lensdeck.ps1` v3 (`catalog-pull`, `mirror-droiddeck`); ready-to-drop [droiddeck-gitlab-mirror.yml](docs/droiddeck-gitlab-mirror.yml).
+  - Note: `targetSdk` remains `36` (`compileSdk = 37`) pending on-device Android 17 validation.
 
 - **Hardening & Disaster Recovery (`v4.0`):**
   - **Recoverable Auto-Bundle Recovery Key & Emergency Recovery Kit:** Human-readable Crockford Base32 key (`LENS-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX`), QR code + `.txt` export + acknowledgement banner + key rotation + non-destructive *Bit-Rot Check*.
@@ -43,10 +52,10 @@ Every data-bearing `*Lens` app remains **100% offline** (no `INTERNET` permissio
 ## Modules
 
 - `:lens-bridge-contract` — Zero-dependency canonical `lens-bridge-v3` contract (`maven-publish`)
-- `:domain` — Pure Kotlin JVM models & logic (`StoreFilter`, `BackupClassifier`, `BackupDiffInspector`, `RecoveryKey`, `RetentionPolicy`, `SigningAuditor`, `SuiteHealthScorer`, `UpdateQueuePlanner`, `QrCodeEncoder`, `LanSyncAuth`, `ExpenseParser`, `WidgetSnapshotBuilder`, `MarkdownLines`)
-- `:data` — Room **v5** (`lenshub.db`, `MIGRATION_1_2` → `MIGRATION_4_5`), DataStore, Android Keystore `SecretStore`, streaming `.lensbundle` codec (`verifyStream`), ETag-aware HTTPS GitHub client + repo discovery, `BackupExportCoordinator`
-- `:platform` — `PackageSnapshotCache`, `PackageInstaller`, Shizuku `UserService` (`ILensHubShizukuService.aidl`), `SelfSignedTlsCert`, `LanSyncServer` + `LanSyncForegroundService`, `WatchAdbClientImpl` (`AdbProtocol`), `SuiteAutoBackupWorker`, `VaultIntegrityWorker`
-- `:ui` — Compose Material 3 screens (`Store`, `Updates`, `Vault`, `Bridge`, `Settings`), `DiscoverGitHubDialog`, `QrCodeView`, `UpdateQueueController`, `LensHubViewModel`
+- `:domain` — Pure Kotlin JVM models & logic (`StoreFilter`, `GitLabReleaseParser`, `TrustPinEvaluator`, `DriverAssetSelector`, `LegadoZipInspector`, `CatalogCodec`, `BackupClassifier`, `BackupDiffInspector`, `RecoveryKey`, `RetentionPolicy`, `SigningAuditor`, `SuiteHealthScorer`, `UpdateQueuePlanner`, `QrCodeEncoder`, `LanSyncAuth`, `ExpenseParser`, `WidgetSnapshotBuilder`, `MarkdownLines`)
+- `:data` — Room **v6** (`lenshub.db`, `MIGRATION_1_2` → `MIGRATION_5_6`), DataStore, Android Keystore `SecretStore`, streaming `.lensbundle` codec (`verifyStream`), `MultiSourceReleaseClient` (GitHub + GitLab + Direct URL), `ResumableDownloader` (HTTP `Range`), `DriverSourceClientImpl`, `BackupExportCoordinator`
+- `:platform` — `PackageSnapshotCache`, `PackageInstaller`, Shizuku `UserService` (`ILensHubShizukuService.aidl`), `SelfSignedTlsCert`, `LanSyncServer` v3 + `LanSyncForegroundService`, `WatchAdbClientImpl` (`AdbProtocol`), `SuiteAutoBackupWorker`, `VaultIntegrityWorker`
+- `:ui` — Compose Material 3 screens (`Store`, `Updates`, `Vault`, `Bridge`, `Settings`), dialogs (`AppDetailDialog`, `EditSourceDialog`, `DriversDialog`, `DiscoverGitHubDialog`), `HubStoreDelegate`, `QrCodeView`, `UpdateQueueController`, `LensHubViewModel`
 - `:app` — `MainActivity` (Cold-Start Lock Shield), `LensBridgeReceiver`, `InstallResultReceiver`, `LensHubTileService`, `WidgetConfigActivity`, 4 widgets, launcher shortcuts
 
 ## Build & Verify

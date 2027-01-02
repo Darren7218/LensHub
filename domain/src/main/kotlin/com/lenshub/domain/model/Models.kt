@@ -56,10 +56,19 @@ data class LensAppDescriptor(
     val isBuiltIn: Boolean = true,
     val enabled: Boolean = true,
     val channel: ReleaseChannel = ReleaseChannel.STABLE,
-    val assetFilterRegex: String = ""
+    val assetFilterRegex: String = "",
+    val sourceType: ReleaseSourceType = ReleaseSourceType.GITHUB_RELEASE,
+    val sourceHost: String = "gitlab.com",
+    val fallbackGithubRepo: String = "",
+    val pinnedCertSha256: String = "",
+    val isFavorite: Boolean = false,
+    val archiveBeforeUpdate: Boolean = false,
+    val lastPushedVersion: String = "",
+    val lastPushedAtMs: Long = 0L
 ) {
     val fullRepo: String get() = "$githubOwner/$githubRepo".trim('/')
-    val hasGitHubRepo: Boolean get() = githubOwner.isNotBlank() && githubRepo.isNotBlank()
+    val hasGitHubRepo: Boolean get() = sourceType != ReleaseSourceType.LOCAL_ONLY && githubOwner.isNotBlank() && githubRepo.isNotBlank()
+    val hasRemoteSource: Boolean get() = hasGitHubRepo || (sourceType == ReleaseSourceType.DIRECT_APK_URL && sourceHost.isNotBlank())
     val hasBackupSupport: Boolean get() = backupFormat != BackupFormatKind.NONE
     val candidatePackageNames: List<String>
         get() = (listOfNotNull(packageName, previewPackageName) + altPackageNames)
@@ -136,13 +145,16 @@ object BuiltInSuite {
                 "com.tencent.ig"
             ),
             platform = AppPlatform.ANDROID,
-            githubOwner = "Darren7218",
+            githubOwner = "droiddeck",
             githubRepo = "DroidDeck",
             backupFormat = BackupFormatKind.NONE,
             accentHex = 0xFF1E3A5FL,
-            subtitle = "ARM64 Steam & Proton launcher (GitLab 0.9.2 mirror)",
+            subtitle = "ARM64 Steam & Proton launcher (GitLab + GitHub mirror)",
             category = AppCategory.GAMING,
-            assetFilterRegex = """^DroidDeck-[0-9.]+\.apk$"""
+            assetFilterRegex = """^DroidDeck-[0-9.]+\.apk$""",
+            sourceType = ReleaseSourceType.GITLAB_RELEASE,
+            sourceHost = "gitlab.com",
+            fallbackGithubRepo = "Darren7218/DroidDeck"
         ),
         LensAppDescriptor(
             id = "moneylens",
@@ -255,7 +267,8 @@ object BuiltInSuite {
             accentHex = 0xFF4A90B8L,
             subtitle = "Watch8 Classic animated WFF face (import local APK)",
             category = AppCategory.WATCH_FACES,
-            localApkHint = "CinnamorollWatch8Classic.apk"
+            localApkHint = "CinnamorollWatch8Classic.apk",
+            sourceType = ReleaseSourceType.LOCAL_ONLY
         ),
         LensAppDescriptor(
             id = "gardevoir_watchface",
@@ -268,7 +281,8 @@ object BuiltInSuite {
             accentHex = 0xFF3E8E68L,
             subtitle = "Watch8 Classic animated WFF face (import local APK)",
             category = AppCategory.WATCH_FACES,
-            localApkHint = "GardevoirWatch8Classic.apk"
+            localApkHint = "GardevoirWatch8Classic.apk",
+            sourceType = ReleaseSourceType.LOCAL_ONLY
         )
     )
 
@@ -467,6 +481,10 @@ data class AppSettings(
     val lastReleaseCheckMs: Long = 0L,
     val watchAdbAddress: String = "192.168.1.50:5555",
     val githubDiscoverOwner: String = "Darren7218",
+    val wifiOnlyLargeDownloads: Boolean = false,
+    val autoBackupBeforeUpdate: Boolean = false,
+    val driversTreeUri: String? = null,
+    val driversDisplayName: String? = null,
     val deviceAbis: List<String> = emptyList()
 )
 

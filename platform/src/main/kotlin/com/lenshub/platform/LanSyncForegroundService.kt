@@ -44,7 +44,7 @@ class LanSyncForegroundService : Service() {
         )
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_upload_done)
-            .setContentTitle("LensHub LAN Sync active")
+            .setContentTitle("DarrenHub LAN Sync active")
             .setContentText(if (state.running) "${state.baseUrl} · PIN ${state.pin}" else "Starting local TLS server…")
             .setOngoing(true)
             .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Stop", stopPending)

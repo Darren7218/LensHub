@@ -46,7 +46,7 @@ class AndroidApkInstaller @Inject constructor(
         if (!canRequestPackageInstalls()) {
             _installState.value = InstallProgressState.Failed(
                 app.id,
-                "Grant 'Install unknown apps' permission to LensHub first."
+                "Grant 'Install unknown apps' permission to DarrenHub first."
             )
             return
         }
@@ -70,14 +70,14 @@ class AndroidApkInstaller @Inject constructor(
         }
 
         val installed = packageInspector.inspectInstalled(app)
-        if (installed.isInstalled && !ignoreSignatureMismatch) {
-            val instSig = installed.signingCertSha256
-            val archSig = archiveInfo.signingCertSha256
-            if (!instSig.isNullOrBlank() && !archSig.isNullOrBlank() && !instSig.equals(archSig, ignoreCase = true)) {
+        if (!ignoreSignatureMismatch) {
+            val expectedSig = app.pinnedCertSha256.ifBlank { if (installed.isInstalled) installed.signingCertSha256.orEmpty() else "" }
+            val archSig = archiveInfo.signingCertSha256.orEmpty()
+            if (expectedSig.isNotBlank() && archSig.isNotBlank() && !expectedSig.equals(archSig, ignoreCase = true)) {
                 _installState.value = InstallProgressState.SignatureMismatch(
                     appId = app.id,
                     assetName = assetName,
-                    installedSha256 = instSig,
+                    installedSha256 = expectedSig,
                     archiveSha256 = archSig
                 )
                 return

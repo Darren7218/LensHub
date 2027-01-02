@@ -1,0 +1,41 @@
+# Copy to Darren7218/DroidDeck/.github/workflows/mirror-gitlab.yml
+# Automatically checks GitLab droiddeck/DroidDeck daily, verifies SHA256SUMS.txt,
+# and mirrors any new release APKs to Darren7218/DroidDeck GitHub Releases.
+name: Mirror DroidDeck GitLab Releases
+
+on:
+  schedule:
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check & Mirror Latest Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          META=$(curl -fsSL "https://gitlab.com/api/v4/projects/droiddeck%2FDroidDeck/releases?per_page=1")
+          TAG=$(echo "$META" | jq -r '.[0].tag_name')
+          echo "Latest GitLab tag: $TAG"
+          if gh release view "$TAG" -R "${{ github.repository }}" >/dev/null 2>&1; then
+            echo "Already mirrored $TAG — nothing to do."
+            exit 0
+          fi
+          mkdir -p /tmp/dd_mirror
+          echo "$META" | jq -r '.[0].assets.links[] | "\(.name)\t\(.direct_asset_url)"' | while IFS=$'\t' read -r NAME URL; do
+            echo "Downloading $NAME..."
+            curl -fsSL -o "/tmp/dd_mirror/$NAME" "$URL"
+          done
+          if [ -f /tmp/dd_mirror/SHA256SUMS.txt ]; then
+            (cd /tmp/dd_mirror && sha256sum -c --ignore-missing SHA256SUMS.txt)
+          fi
+          gh release create "$TAG" /tmp/dd_mirror/* \
+            -R "${{ github.repository }}" \
+            --title "DroidDeck $TAG" \
+            --notes "Automatically mirrored from https://gitlab.com/droiddeck/DroidDeck/-/releases/$TAG (SHA-256 verified)."

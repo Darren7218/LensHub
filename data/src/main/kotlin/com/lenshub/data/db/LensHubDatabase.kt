@@ -16,9 +16,11 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         SuiteAlertEntity::class,
         AuditEventEntity::class,
         WidgetConfigEntity::class,
-        UpdateQueueEntity::class
+        UpdateQueueEntity::class,
+        SavedDriverEntity::class,
+        DownloadJobEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = true
 )
 abstract class LensHubDatabase : RoomDatabase() {
@@ -32,6 +34,8 @@ abstract class LensHubDatabase : RoomDatabase() {
     abstract fun auditEvents(): AuditEventDao
     abstract fun widgetConfigs(): WidgetConfigDao
     abstract fun updateQueue(): UpdateQueueDao
+    abstract fun savedDrivers(): SavedDriverDao
+    abstract fun downloadJobs(): DownloadJobDao
 
     companion object {
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -129,6 +133,51 @@ abstract class LensHubDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE `app_overrides` ADD COLUMN `category` TEXT NOT NULL DEFAULT 'CUSTOM'")
                 db.execSQL("ALTER TABLE `app_overrides` ADD COLUMN `altPackageNamesCsv` TEXT NOT NULL DEFAULT ''")
                 db.execSQL("ALTER TABLE `app_overrides` ADD COLUMN `localApkHint` TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `app_overrides` ADD COLUMN `sourceType` TEXT NOT NULL DEFAULT 'GITHUB_RELEASE'")
+                db.execSQL("ALTER TABLE `app_overrides` ADD COLUMN `sourceHost` TEXT NOT NULL DEFAULT 'gitlab.com'")
+                db.execSQL("ALTER TABLE `app_overrides` ADD COLUMN `fallbackGithubRepo` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `app_overrides` ADD COLUMN `pinnedCertSha256` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `app_overrides` ADD COLUMN `isFavorite` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `app_overrides` ADD COLUMN `archiveBeforeUpdate` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `app_overrides` ADD COLUMN `lastPushedVersion` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `app_overrides` ADD COLUMN `lastPushedAtMs` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `saved_drivers` (
+                        `id` TEXT NOT NULL,
+                        `sourceId` TEXT NOT NULL,
+                        `tagName` TEXT NOT NULL,
+                        `fileName` TEXT NOT NULL,
+                        `sha256` TEXT NOT NULL,
+                        `savedUri` TEXT NOT NULL,
+                        `sizeBytes` INTEGER NOT NULL,
+                        `savedAtMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `download_jobs` (
+                        `id` TEXT NOT NULL,
+                        `appId` TEXT NOT NULL,
+                        `fileName` TEXT NOT NULL,
+                        `url` TEXT NOT NULL,
+                        `bytesRead` INTEGER NOT NULL,
+                        `totalBytes` INTEGER NOT NULL,
+                        `speedBytesPerSec` INTEGER NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `errorMessage` TEXT NOT NULL,
+                        `updatedAtMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
             }
         }
     }

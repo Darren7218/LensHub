@@ -10,6 +10,7 @@ import com.lenshub.domain.logic.RecoveryKey
 import com.lenshub.domain.logic.SigningAuditor
 import com.lenshub.domain.logic.StoreFilter
 import com.lenshub.domain.logic.SuiteHealthScorer
+import com.lenshub.domain.logic.TrustPinEvaluator
 import com.lenshub.domain.logic.VersionComparator
 import com.lenshub.domain.model.AppCategory
 import com.lenshub.domain.model.AppPlatform
@@ -25,6 +26,11 @@ import com.lenshub.domain.model.BuiltInSuite
 import com.lenshub.domain.model.CachedApkInfo
 import com.lenshub.domain.model.DashboardSummary
 import com.lenshub.domain.model.DiscoveredGitHubApp
+import com.lenshub.domain.model.DownloadJobState
+import com.lenshub.domain.model.DriverReleaseItem
+import com.lenshub.domain.model.ReleaseSourceType
+import com.lenshub.domain.model.SavedDriverRecord
+import com.lenshub.domain.model.TrustPinResult
 import com.lenshub.domain.model.ExpenseSendStatus
 import com.lenshub.domain.model.InstallProgressState
 import com.lenshub.domain.model.InstalledAppInfo
@@ -106,7 +112,12 @@ data class LensHubUiState(
     val activeRecoveryKey: String? = null,
     val latestBackupDiff: BackupDiffReport? = null,
     val discoveredApps: List<DiscoveredGitHubApp> = emptyList(),
-    val isDiscoveringApps: Boolean = false
+    val isDiscoveringApps: Boolean = false,
+    val trustPins: Map<String, TrustPinResult> = emptyMap(),
+    val drivers: List<DriverReleaseItem> = emptyList(),
+    val savedDrivers: List<SavedDriverRecord> = emptyList(),
+    val isRefreshingDrivers: Boolean = false,
+    val downloadJobs: List<DownloadJobState> = emptyList()
 )
 
 @HiltViewModel
@@ -121,6 +132,7 @@ class LensHubViewModel @Inject constructor(
     private val auditLogRepository: AuditLogRepository,
     private val updateQueueRepository: UpdateQueueRepository,
     private val updateQueueController: UpdateQueueController,
+    private val storeDelegate: HubStoreDelegate,
     private val lanSyncController: LanSyncController,
     private val bridgeDispatcher: LensBridgeDispatcher,
     private val packageInspector: PackageInspector,
@@ -221,13 +233,21 @@ class LensHubViewModel @Inject constructor(
         ExtrasData(cacheMap, buckets, lan, history, disc.first, disc.second)
     }
 
+    private val v6Flow = combine(
+        storeDelegate.drivers,
+        storeDelegate.savedDrivers,
+        storeDelegate.isRefreshingDrivers,
+        storeDelegate.downloadJobs
+    ) { drivers, saved, loadingDrv, jobs ->
+        V6Data(drivers, saved, loadingDrv, jobs)
+    }
+
     val uiState: StateFlow<LensHubUiState> = combine(
-        baseDataFlow,
-        statusFlow,
-        bridgeDataFlow,
+        combine(baseDataFlow, statusFlow, bridgeDataFlow) { b, s, br -> Triple(b, s, br) },
         extrasFlow,
-        v4Flow
-    ) { base, status, bridge, extras, v4 ->
+        v4Flow,
+        v6Flow
+    ) { (base, status, bridge), extras, v4, v6 ->
         val now = System.currentTimeMillis()
         val staleMs = status.settings.staleBackupDays * 86_400_000L
         val pkgSnap = v4.pkgSnapshot
@@ -273,6 +293,7 @@ class LensHubViewModel @Inject constructor(
             pkgSnap.ownCertSha256,
             items.filter { it.descriptor.id != "lenshub" && it.descriptor.category == AppCategory.LENS_SUITE }
         )
+        val trustPinMap = TrustPinEvaluator.evaluateAll(pkgSnap.ownCertSha256, items).associateBy { it.appId }
         val statefulInstalled = items.filter { it.descriptor.hasBackupSupport && it.installed.isInstalled }
         val validCount = statefulInstalled.count { item ->
             val s = item.latestBackup?.validationStatus
@@ -321,7 +342,12 @@ class LensHubViewModel @Inject constructor(
             activeRecoveryKey = v4.recoveryKey,
             latestBackupDiff = v4.backupDiff,
             discoveredApps = extras.discoveredApps,
-            isDiscoveringApps = extras.isDiscoveringApps
+            isDiscoveringApps = extras.isDiscoveringApps,
+            trustPins = trustPinMap,
+            drivers = v6.drivers,
+            savedDrivers = v6.savedDrivers,
+            isRefreshingDrivers = v6.isRefreshingDrivers,
+            downloadJobs = v6.downloadJobs
         )
     }.stateIn(
         scope = viewModelScope,
@@ -490,6 +516,9 @@ class LensHubViewModel @Inject constructor(
         viewModelScope.launch {
             watchAdbClient.pushAndInstall(addr, File(cached.absolutePath), item.descriptor.packageName)
                 .onSuccess { msg ->
+                    viewModelScope.launch {
+                        appRegistry.recordWatchPush(item.descriptor.id, cached.versionLabel ?: cached.fileName, System.currentTimeMillis())
+                    }
                     auditLogRepository.record("wear_adb", item.descriptor.id, "Pushed to Watch8", msg)
                     emit(msg)
                 }
@@ -764,6 +793,33 @@ class LensHubViewModel @Inject constructor(
     }
     fun setDynamicColor(enabled: Boolean) = viewModelScope.launch { settingsRepository.setDynamicColor(enabled) }
     fun setWatchAdbAddress(address: String) = viewModelScope.launch { settingsRepository.setWatchAdbAddress(address) }
+    fun setWifiOnlyLargeDownloads(enabled: Boolean) = viewModelScope.launch { settingsRepository.setWifiOnlyLargeDownloads(enabled) }
+    fun setAutoBackupBeforeUpdate(enabled: Boolean) = viewModelScope.launch { settingsRepository.setAutoBackupBeforeUpdate(enabled) }
+    fun setDriversTree(uri: String, displayName: String) = viewModelScope.launch {
+        settingsRepository.setDriversTree(uri, displayName)
+        emit("Drivers folder linked: $displayName")
+    }
+    fun toggleFavorite(appId: String, favorite: Boolean) = viewModelScope.launch { storeDelegate.toggleFavorite(appId, favorite) }
+    fun pinAppCert(appId: String, sha256: String) = viewModelScope.launch { storeDelegate.pinCert(appId, sha256) { emit(it) } }
+    fun updateAppSource(
+        appId: String,
+        displayName: String,
+        sourceType: ReleaseSourceType,
+        sourceHost: String,
+        owner: String,
+        repo: String,
+        fallbackGithubRepo: String,
+        assetFilterRegex: String
+    ) = viewModelScope.launch {
+        storeDelegate.updateSource(appId, displayName, sourceType, sourceHost, owner, repo, fallbackGithubRepo, assetFilterRegex) { emit(it) }
+        refreshInstalledStatus()
+    }
+    fun refreshDrivers() = viewModelScope.launch { storeDelegate.refreshDrivers { emit(it) } }
+    fun downloadDriver(item: DriverReleaseItem) = viewModelScope.launch { storeDelegate.downloadDriver(item) { emit(it) } }
+    fun pauseDownload(appId: String) { storeDelegate.pauseDownload(appId); emit("Pausing download…") }
+    fun cancelDownload(appId: String) { storeDelegate.cancelDownload(appId); emit("Cancelled download.") }
+    suspend fun exportCatalogJson(): String = storeDelegate.exportCatalogJson()
+    fun importCatalogJson(raw: String) = viewModelScope.launch { storeDelegate.importCatalogJson(raw) { emit(it) } }
 
     fun discoverGitHubApps(owner: String) {
         val cleanOwner = owner.trim().ifBlank { "Darren7218" }
@@ -1009,5 +1065,11 @@ class LensHubViewModel @Inject constructor(
         val watchProgress: WatchInstallProgress,
         val recoveryKey: String?,
         val backupDiff: BackupDiffReport?
+    )
+    private data class V6Data(
+        val drivers: List<DriverReleaseItem>,
+        val savedDrivers: List<SavedDriverRecord>,
+        val isRefreshingDrivers: Boolean,
+        val downloadJobs: List<DownloadJobState>
     )
 }

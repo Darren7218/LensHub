@@ -107,7 +107,7 @@ fun SettingsScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "Optional. Encrypted in Android Keystore and only sent to api.github.com (never forwarded to CDN downloads). Raises rate limits and enables private *Lens repos.",
+                        "Optional. Encrypted in Android Keystore and only sent to api.github.com (never forwarded to CDN downloads). Raises rate limits and enables private repos.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -195,7 +195,7 @@ fun SettingsScreen(
 
         AlertDialog(
             onDismissRequest = { showAddAppDialog = false },
-            title = { Text("Add *Lens App") },
+            title = { Text("Add App") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Display Name (e.g. DocLens)") }, singleLine = true)
@@ -400,7 +400,7 @@ fun SettingsScreen(
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     ToggleRow("Biometric gate for .lensbundle", "Require fingerprint or PIN before creating/unlocking bundles", state.settings.biometricLockForBundles, onSetBiometricLock)
                     ToggleRow("Hide widget financial/career details", "Mask MoneyLens & CareerLens pulses on home-screen widgets", state.settings.hideWidgetSummaries, onSetHideWidgetSummaries)
-                    ToggleRow("Block screenshots (FLAG_SECURE)", "Prevent recents thumbnails and captures inside LensHub", state.settings.flagSecureEnabled, onSetFlagSecure)
+                    ToggleRow("Block screenshots (FLAG_SECURE)", "Prevent recents thumbnails and captures inside DarrenHub", state.settings.flagSecureEnabled, onSetFlagSecure)
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("App lock timeout", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -449,7 +449,7 @@ fun SettingsScreen(
                         }
                     }
                     if (state.signingAudits.none { it.status != SigningHealthStatus.NOT_INSTALLED }) {
-                        Text("No other *Lens apps detected yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("No other companion apps detected yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }

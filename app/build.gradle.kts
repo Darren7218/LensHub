@@ -21,8 +21,8 @@ android {
         applicationId = "com.lenshub.app"
         minSdk = 29
         targetSdk = 36
-        versionCode = 6
-        versionName = "5.1.0"
+        versionCode = 7
+        versionName = "6.0.0"
     }
     signingConfigs {
         if (hasUnifiedKeystore) {

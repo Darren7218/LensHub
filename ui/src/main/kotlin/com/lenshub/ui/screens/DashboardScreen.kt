@@ -26,9 +26,13 @@ import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.EnhancedEncryption
 import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.Watch
@@ -41,6 +45,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -67,11 +72,21 @@ import com.lenshub.domain.model.AppSuiteItem
 import com.lenshub.domain.model.BackupValidationStatus
 import com.lenshub.domain.model.BuiltInSuite
 import com.lenshub.domain.model.DiscoveredGitHubApp
+import com.lenshub.domain.model.DownloadJobStatus
+import com.lenshub.domain.model.DriverReleaseItem
+import com.lenshub.domain.model.LensAppDescriptor
+import com.lenshub.domain.model.ReleaseAsset
+import com.lenshub.domain.model.ReleaseInfo
+import com.lenshub.domain.model.ReleaseSourceType
 import com.lenshub.domain.model.SuiteAlert
 import com.lenshub.ui.components.AppMonogramBadge
 import com.lenshub.ui.components.SectionHeader
 import com.lenshub.ui.components.StatusPill
+import com.lenshub.ui.components.formatBytes
 import com.lenshub.ui.components.formatRelativeAge
+import com.lenshub.ui.screens.dialogs.AppDetailDialog
+import com.lenshub.ui.screens.dialogs.DriversDialog
+import com.lenshub.ui.screens.dialogs.EditSourceDialog
 import com.lenshub.ui.state.LensHubUiState
 
 @Composable
@@ -86,9 +101,21 @@ fun DashboardScreen(
     onOpenBridge: () -> Unit,
     onOpenSettings: () -> Unit,
     onLaunchApp: (String) -> Unit,
-    onInstallItem: (AppSuiteItem) -> Unit,
+    onOpenAppInfo: (String) -> Unit,
+    onUninstallApp: (String) -> Unit,
+    onInstallItem: (AppSuiteItem, ReleaseAsset?, ReleaseInfo?) -> Unit,
     onPushWatchApk: (AppSuiteItem) -> Unit,
     onImportLocalApk: (preferredAppId: String?) -> Unit,
+    onPickDriversFolder: () -> Unit,
+    onRefreshDrivers: () -> Unit,
+    onDownloadDriver: (DriverReleaseItem) -> Unit,
+    onPauseDownload: (String) -> Unit,
+    onCancelDownload: (String) -> Unit,
+    onToggleFavorite: (String, Boolean) -> Unit,
+    onPinCert: (String, String) -> Unit,
+    onUpdateAppSource: (String, String, ReleaseSourceType, String, String, String, String, String) -> Unit,
+    onExportCatalog: () -> Unit,
+    onImportCatalog: () -> Unit,
     onDiscoverGitHubApps: (String) -> Unit,
     onAddDiscoveredApp: (DiscoveredGitHubApp) -> Unit,
     onClearDiscoveredApps: () -> Unit
@@ -97,6 +124,9 @@ fun DashboardScreen(
     var selectedCategory by remember { mutableStateOf<AppCategory?>(null) }
     var quickFilter by remember { mutableStateOf(StoreQuickFilter.ALL) }
     var showDiscoverDialog by remember { mutableStateOf(false) }
+    var showDriversDialog by remember { mutableStateOf(false) }
+    var detailAppId by remember { mutableStateOf<String?>(null) }
+    var editSourceTarget by remember { mutableStateOf<LensAppDescriptor?>(null) }
 
     val summary = state.dashboard
     val filteredItems = remember(state.suiteItems, searchQuery, selectedCategory, quickFilter) {
@@ -178,38 +208,101 @@ fun DashboardScreen(
         }
 
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilledTonalButton(
+                        onClick = onCheckUpdates,
+                        enabled = !state.isRefreshingReleases && !state.settings.offlineOnlyMode,
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
+                    ) {
+                        Icon(Icons.Default.CloudSync, contentDescription = null, modifier = Modifier.size(17.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(if (state.isRefreshingReleases) "Syncing…" else "Sync Sources", maxLines = 1)
+                    }
+                    FilledTonalButton(
+                        onClick = { showDiscoverDialog = true },
+                        enabled = !state.settings.offlineOnlyMode,
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
+                    ) {
+                        Icon(Icons.Default.Explore, contentDescription = null, modifier = Modifier.size(17.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Discover", maxLines = 1)
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilledTonalButton(
+                        onClick = { onImportLocalApk(null) },
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
+                    ) {
+                        Icon(Icons.Default.UploadFile, contentDescription = null, modifier = Modifier.size(17.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Import APK", maxLines = 1)
+                    }
+                    FilledTonalButton(
+                        onClick = { showDriversDialog = true },
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
+                    ) {
+                        Icon(Icons.Default.Memory, contentDescription = null, modifier = Modifier.size(17.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("GPU Drivers", maxLines = 1)
+                    }
+                }
+            }
+        }
+
+        val activeDownloads = state.downloadJobs.filter {
+            it.status == DownloadJobStatus.DOWNLOADING || it.status == DownloadJobStatus.PAUSED
+        }
+        items(activeDownloads, key = { "dl_${it.id}" }) { job ->
+            val targetItem = state.suiteItems.find { it.descriptor.id == job.appId }
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                FilledTonalButton(
-                    onClick = onCheckUpdates,
-                    enabled = !state.isRefreshingReleases && !state.settings.offlineOnlyMode,
-                    modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
-                ) {
-                    Icon(Icons.Default.CloudSync, contentDescription = null, modifier = Modifier.size(17.dp))
-                    Spacer(Modifier.width(5.dp))
-                    Text(if (state.isRefreshingReleases) "Syncing…" else "Sync", maxLines = 1)
-                }
-                FilledTonalButton(
-                    onClick = { showDiscoverDialog = true },
-                    enabled = !state.settings.offlineOnlyMode,
-                    modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
-                ) {
-                    Icon(Icons.Default.Explore, contentDescription = null, modifier = Modifier.size(17.dp))
-                    Spacer(Modifier.width(5.dp))
-                    Text("Discover", maxLines = 1)
-                }
-                FilledTonalButton(
-                    onClick = { onImportLocalApk(null) },
-                    modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
-                ) {
-                    Icon(Icons.Default.UploadFile, contentDescription = null, modifier = Modifier.size(17.dp))
-                    Spacer(Modifier.width(5.dp))
-                    Text("Import", maxLines = 1)
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(job.fileName, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                buildString {
+                                    append(formatBytes(job.bytesRead))
+                                    if (job.totalBytes > 0L) append(" / ${formatBytes(job.totalBytes)}")
+                                    if (job.status == DownloadJobStatus.PAUSED) append(" · Paused")
+                                    else if (job.speedBytesPerSec > 0L) append(" · ${formatBytes(job.speedBytesPerSec)}/s")
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f)
+                            )
+                        }
+                        if (job.status == DownloadJobStatus.DOWNLOADING) {
+                            IconButton(onClick = { onPauseDownload(job.appId) }) {
+                                Icon(Icons.Default.Pause, contentDescription = "Pause")
+                            }
+                        } else if (targetItem != null) {
+                            IconButton(onClick = { onInstallItem(targetItem, targetItem.selectedAsset, targetItem.latestRelease) }) {
+                                Icon(Icons.Default.PlayArrow, contentDescription = "Resume")
+                            }
+                        }
+                        IconButton(onClick = { onCancelDownload(job.appId) }) {
+                            Icon(Icons.Default.Close, contentDescription = "Cancel")
+                        }
+                    }
+                    LinearProgressIndicator(progress = { job.progressFraction }, modifier = Modifier.fillMaxWidth())
                 }
             }
         }
@@ -306,13 +399,13 @@ fun DashboardScreen(
                         Icon(Icons.Default.EnhancedEncryption, contentDescription = null, tint = MaterialTheme.colorScheme.onTertiaryContainer)
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = if (!summary.vaultConfigured) "Link LensVault folder"
+                                text = if (!summary.vaultConfigured) "Link Vault folder"
                                 else "${summary.staleBackupsCount} app backup${if (summary.staleBackupsCount == 1) "" else "s"} overdue",
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                                 color = MaterialTheme.colorScheme.onTertiaryContainer
                             )
                             Text(
-                                text = if (!summary.vaultConfigured) "Store *Lens & Legado backups in one encrypted vault."
+                                text = if (!summary.vaultConfigured) "Store app & Legado backups in one encrypted vault."
                                 else "Tap to scan or run 1-tap backup.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.85f)
@@ -407,23 +500,15 @@ fun DashboardScreen(
             items(filteredItems, key = { it.descriptor.id }) { item ->
                 StoreAppCard(
                     item = item,
-                    onCardClick = {
-                        when {
-                            item.hasUpdate -> onOpenUpdates()
-                            item.installed.isInstalled && item.descriptor.platform == AppPlatform.ANDROID ->
-                                onLaunchApp(item.installed.packageName)
-                            item.descriptor.hasGitHubRepo -> onOpenUpdates()
-                            else -> onImportLocalApk(item.descriptor.id)
-                        }
-                    },
+                    onCardClick = { detailAppId = item.descriptor.id },
                     onPrimaryAction = {
                         when {
-                            item.hasUpdate -> onInstallItem(item)
+                            item.hasUpdate -> onInstallItem(item, null, null)
                             item.descriptor.platform == AppPlatform.WEAR_OS && item.cachedApks.isNotEmpty() ->
                                 onPushWatchApk(item)
                             item.installed.isInstalled && item.descriptor.platform == AppPlatform.ANDROID ->
                                 onLaunchApp(item.installed.packageName)
-                            item.selectedAsset != null -> onInstallItem(item)
+                            item.selectedAsset != null -> onInstallItem(item, null, null)
                             else -> onImportLocalApk(item.descriptor.id)
                         }
                     }
@@ -454,6 +539,20 @@ fun DashboardScreen(
             }
         }
 
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(onClick = onExportCatalog, modifier = Modifier.weight(1f)) {
+                    Text("Export Catalog", style = MaterialTheme.typography.labelSmall)
+                }
+                OutlinedButton(onClick = onImportCatalog, modifier = Modifier.weight(1f)) {
+                    Text("Import Catalog", style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        }
+
         item { Spacer(Modifier.height(16.dp)) }
     }
 
@@ -468,6 +567,68 @@ fun DashboardScreen(
                 showDiscoverDialog = false
                 onClearDiscoveredApps()
             }
+        )
+    }
+
+    if (showDriversDialog) {
+        DriversDialog(
+            driversFolderName = state.settings.driversDisplayName,
+            drivers = state.drivers,
+            savedDrivers = state.savedDrivers,
+            isLoading = state.isRefreshingDrivers,
+            onPickDriversFolder = onPickDriversFolder,
+            onRefreshDrivers = onRefreshDrivers,
+            onDownloadDriver = onDownloadDriver,
+            onDismiss = { showDriversDialog = false }
+        )
+    }
+
+    detailAppId?.let { id ->
+        state.suiteItems.find { it.descriptor.id == id }?.let { detailItem ->
+            AppDetailDialog(
+                item = detailItem,
+                trustPin = state.trustPins[id],
+                onToggleFavorite = { fav -> onToggleFavorite(id, fav) },
+                onInstallAsset = { asset, rel ->
+                    detailAppId = null
+                    onInstallItem(detailItem, asset, rel)
+                },
+                onImportLocalApk = {
+                    detailAppId = null
+                    onImportLocalApk(id)
+                },
+                onPushWatchApk = {
+                    detailAppId = null
+                    onPushWatchApk(detailItem)
+                },
+                onLaunchApp = {
+                    detailAppId = null
+                    onLaunchApp(detailItem.installed.packageName)
+                },
+                onOpenAppInfo = {
+                    onOpenAppInfo(detailItem.installed.packageName)
+                },
+                onUninstallApp = {
+                    detailAppId = null
+                    onUninstallApp(detailItem.installed.packageName)
+                },
+                onEditSource = {
+                    detailAppId = null
+                    editSourceTarget = detailItem.descriptor
+                },
+                onPinCert = { sha -> onPinCert(id, sha) },
+                onDismiss = { detailAppId = null }
+            )
+        }
+    }
+
+    editSourceTarget?.let { target ->
+        EditSourceDialog(
+            app = target,
+            onSave = { name, type, host, owner, repo, fallback, regex ->
+                onUpdateAppSource(target.id, name, type, host, owner, repo, fallback, regex)
+            },
+            onDismiss = { editSourceTarget = null }
         )
     }
 }
@@ -530,6 +691,14 @@ private fun StoreAppCard(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)
                     )
+                    if (item.descriptor.isFavorite) {
+                        Icon(
+                            Icons.Default.Star,
+                            contentDescription = "Favorite",
+                            modifier = Modifier.size(14.dp),
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
                     if (isWear) {
                         Icon(
                             Icons.Default.Watch,

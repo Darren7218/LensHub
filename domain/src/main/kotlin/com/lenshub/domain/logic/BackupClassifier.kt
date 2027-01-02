@@ -122,6 +122,16 @@ object BackupClassifier {
         if (startsWith(headBytes, ZIP_MAGIC) || lowerName.endsWith(".zip")) {
             val zipStream = streamProvider() ?: return null
             val res = zipStream.use { inspectZipStream(lowerName, BufferedInputStream(it, 32 * 1024)) }
+            if (res.format == BackupFormatKind.LEGADO) {
+                val stats = streamProvider()?.use { runCatching { LegadoZipInspector.inspect(BufferedInputStream(it, 32 * 1024)) }.getOrNull() }
+                if (stats != null) {
+                    return StreamBackupInspection(
+                        res.copy(summary = stats.toSummary()),
+                        sha,
+                        totalBytes
+                    )
+                }
+            }
             return StreamBackupInspection(res, sha, totalBytes)
         }
         val firstNonWs = firstNonWhitespaceByte(headBytes)
@@ -188,9 +198,14 @@ object BackupClassifier {
             )
         }
 
-        // 3. Plain ZIP archives (MoneyLens v2 plain ZIP or CarLens plain ZIP)
+        // 3. Plain ZIP archives (MoneyLens v2 plain ZIP, CarLens plain ZIP, or Legado backup ZIP)
         if (startsWith(bytes, ZIP_MAGIC) || lowerName.endsWith(".zip")) {
-            return inspectZip(lowerName, bytes)
+            val res = inspectZip(lowerName, bytes)
+            if (res.format == BackupFormatKind.LEGADO) {
+                val stats = runCatching { LegadoZipInspector.inspect(ByteArrayInputStream(bytes)) }.getOrNull()
+                if (stats != null) return res.copy(summary = stats.toSummary())
+            }
+            return res
         }
 
         // 4. JSON backups (DealLens, CareerLens, BatteryLens, or legacy MoneyLens JSON)

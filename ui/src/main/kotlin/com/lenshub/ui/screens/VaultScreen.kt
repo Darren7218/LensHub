@@ -178,7 +178,7 @@ fun VaultScreen(
     if (showOpenDialog) {
         BundlePasswordDialog(
             title = "Unlock .lensbundle Archive",
-            subtitle = "Enter the passphrase to authenticate and extract each app's backup into LensVault/restore/.",
+            subtitle = "Enter the passphrase to authenticate and extract each app's backup into Vault/restore/.",
             requireConfirmation = false,
             confirmLabel = "Select Bundle File",
             onDismiss = { showOpenDialog = false },
@@ -223,7 +223,7 @@ fun VaultScreen(
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = state.settings.vaultDisplayName ?: "No LensVault Folder Linked",
+                                text = state.settings.vaultDisplayName ?: "No Vault Folder Linked",
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
                             )
                             Text(
@@ -434,7 +434,7 @@ fun VaultScreen(
                             }
                         }
                         Text(
-                            "Files extracted to LensVault/restore/<app>/. Check off each app after importing inside it.",
+                            "Files extracted to Vault/restore/<app>/. Check off each app after importing inside it.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
                         )
@@ -551,7 +551,7 @@ fun VaultScreen(
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
                         )
                         Text(
-                            text = latest?.summary ?: "No export detected in LensVault yet",
+                            text = latest?.summary ?: "No export detected in Vault yet",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -610,7 +610,7 @@ fun VaultScreen(
                 EmptyStateCard(
                     icon = Icons.Default.Archive,
                     title = if (state.settings.vaultTreeUri == null) "No Vault Selected" else "No Matching Backups",
-                    body = "Export backups from MoneyLens (.moneylens/.zip), CarLens (.zip/CLENC1), DealLens (.json), CareerLens (.json), BatteryLens (.json), or Legado (.zip) into your LensVault folder and tap Scan."
+                    body = "Export backups from MoneyLens (.moneylens/.zip), CarLens (.zip/CLENC1), DealLens (.json), CareerLens (.json), BatteryLens (.json), or Legado (.zip) into your Vault folder and tap Scan."
                 )
             }
         } else {

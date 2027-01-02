@@ -96,6 +96,37 @@ class MainActivity : FragmentActivity() {
         viewModel.setSecondaryMirror(uri.toString(), display)
     }
 
+    private val driversTreePicker = registerForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { uri: Uri? ->
+        if (uri == null) return@registerForActivityResult
+        val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        runCatching { contentResolver.takePersistableUriPermission(uri, flags) }
+        val display = DocumentFile.fromTreeUri(this, uri)?.name ?: "Drivers"
+        viewModel.setDriversTree(uri.toString(), display)
+    }
+
+    private val exportCatalogLauncher = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri: Uri? ->
+        if (uri != null) {
+            lifecycleScope.launch {
+                val json = viewModel.exportCatalogJson()
+                val ok = writeTextToUri(uri, json)
+                viewModel.emit(if (ok) "Exported darrenhub-catalog.json." else "Catalog export failed.")
+            }
+        }
+    }
+
+    private val importCatalogLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri == null) return@registerForActivityResult
+        val text = readTextFromUri(uri)
+        if (!text.isNullOrBlank()) viewModel.importCatalogJson(text)
+        else viewModel.emit("Could not read catalog JSON.")
+    }
+
     private val createBundleLauncher = registerForActivityResult(
         ActivityResultContracts.CreateDocument("application/octet-stream")
     ) { uri: Uri? ->
@@ -273,6 +304,17 @@ class MainActivity : FragmentActivity() {
                         onImportLocalApk = { preferredId ->
                             pendingImportApkAppId = preferredId
                             importApkLauncher.launch(arrayOf("application/vnd.android.package-archive", "*/*"))
+                        },
+                        onPickDriversFolder = { driversTreePicker.launch(null) },
+                        onExportCatalog = { exportCatalogLauncher.launch("darrenhub-catalog-${LocalDate.now()}.json") },
+                        onImportCatalog = { importCatalogLauncher.launch(arrayOf("application/json", "*/*")) },
+                        onOpenAppInfo = { pkg ->
+                            val i = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:$pkg".toUri())
+                            runCatching { startActivity(i) }
+                        },
+                        onUninstallApp = { pkg ->
+                            val i = Intent(Intent.ACTION_DELETE, "package:$pkg".toUri())
+                            runCatching { startActivity(i) }
                         },
                         onExportPendingCsv = {
                             exportCsvLauncher.launch("MoneyLens-bridge-${LocalDate.now()}.csv")

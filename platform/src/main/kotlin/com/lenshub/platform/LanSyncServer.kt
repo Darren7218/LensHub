@@ -76,6 +76,8 @@ class LanSyncServer @Inject constructor(
     private var acceptJob: Job? = null
     private var idleWatchJob: Job? = null
     private var nsdListener: NsdManager.RegistrationListener? = null
+    private val failedPinCount = java.util.concurrent.atomic.AtomicInteger(0)
+    private val lockoutUntilMs = java.util.concurrent.atomic.AtomicLong(0L)
 
     override fun start(): Result<LanSyncState> = runCatching {
         stop()
@@ -152,7 +154,7 @@ class LanSyncServer @Inject constructor(
         runCatching {
             val nsd = context.getSystemService(NsdManager::class.java) ?: return
             val info = NsdServiceInfo().apply {
-                serviceName = "LensHub"
+                serviceName = "DarrenHub"
                 serviceType = "_lenshub._tcp."
                 setPort(port)
             }
@@ -211,21 +213,36 @@ class LanSyncServer @Inject constructor(
                 }
 
                 val current = _state.value
+                val nowMs = System.currentTimeMillis()
+                if (nowMs < lockoutUntilMs.get()) {
+                    writeJson(output, 429, """{"error":"Too many invalid PIN attempts. Wait 60s."}""")
+                    return
+                }
+                val pinHeader = headers["x-darrenhub-pin"] ?: headers["x-lenshub-pin"]
                 if (!LanSyncAuth.isAuthorized(
                         authHeader = headers["authorization"],
-                        pinHeader = headers["x-lenshub-pin"],
+                        pinHeader = pinHeader,
                         expectedToken = current.token,
                         expectedPin = current.pin
                     )
                 ) {
+                    if (failedPinCount.incrementAndGet() >= MAX_FAILED_PINS) {
+                        lockoutUntilMs.set(nowMs + PIN_LOCKOUT_MS)
+                        failedPinCount.set(0)
+                        scope.launch {
+                            auditLogRepository.record("security", action = "LAN Sync PIN lockout", detail = "5 failed attempts (60s)", success = false)
+                        }
+                    }
                     writeJson(output, 401, """{"error":"Unauthorized"}""")
                     return
                 }
+                failedPinCount.set(0)
 
-                _state.value = current.copy(lastActivityMs = System.currentTimeMillis())
+                _state.value = current.copy(lastActivityMs = nowMs)
 
                 when {
                     method == "GET" && path == "/api/status" -> handleStatus(output)
+                    method == "GET" && path == "/api/catalog" -> handleCatalog(output)
                     method == "GET" && path == "/api/alerts" -> handleAlerts(output)
                     method == "GET" && path == "/api/audit" -> handleAudit(output)
                     method == "POST" && path == "/api/backup/trigger" -> handleTriggerBackup(output)
@@ -260,6 +277,11 @@ class LanSyncServer @Inject constructor(
             .put("apps", appsArr)
             .toString()
         writeJson(output, 200, body)
+    }
+
+    private suspend fun handleCatalog(output: BufferedOutputStream) {
+        val json = com.lenshub.domain.logic.CatalogCodec.export(appRegistry.getApps())
+        writeJson(output, 200, json)
     }
 
     private suspend fun handleAlerts(output: BufferedOutputStream) {
@@ -373,8 +395,8 @@ class LanSyncServer @Inject constructor(
             val hubCert = packageInspector.getOwnSigningCertSha256()
             val certNote = when {
                 archiveInfo?.signingCertSha256 == null -> "unsigned/unknown cert"
-                hubCert != null && archiveInfo.signingCertSha256.equals(hubCert, ignoreCase = true) -> "cert matches LensHub"
-                else -> "CERT MISMATCH vs LensHub!"
+                hubCert != null && archiveInfo.signingCertSha256.equals(hubCert, ignoreCase = true) -> "cert matches DarrenHub"
+                else -> "different cert vs DarrenHub"
             }
             auditLogRepository.record(
                 category = "lan_sync",
@@ -435,6 +457,7 @@ class LanSyncServer @Inject constructor(
             401 -> "Unauthorized"
             404 -> "Not Found"
             422 -> "Unprocessable Entity"
+            429 -> "Too Many Requests"
             else -> "Internal Server Error"
         }
         val header = "HTTP/1.1 $status $reason\r\nContent-Type: application/json\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n"
@@ -468,5 +491,7 @@ class LanSyncServer @Inject constructor(
     private companion object {
         const val IDLE_TIMEOUT_MS = 10L * 60L * 1000L
         const val MAX_PUSH_APK_BYTES = 350L * 1024L * 1024L
+        const val MAX_FAILED_PINS = 5
+        const val PIN_LOCKOUT_MS = 60_000L
     }
 }

@@ -159,7 +159,7 @@ fun BridgeScreen(
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
                     )
                     Text(
-                        "Share DealLens JSON/CSV exports (or future CarLens fuel/service exports) straight to LensHub. Duplicates are automatically skipped before handing off to MoneyLens.",
+                        "Share DealLens JSON/CSV exports (or CarLens fuel/service exports) straight to DarrenHub. Duplicates are automatically skipped before handing off to MoneyLens.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -228,7 +228,7 @@ fun BridgeScreen(
                 EmptyStateCard(
                     icon = Icons.AutoMirrored.Filled.ReceiptLong,
                     title = "Queue is Empty",
-                    body = "Import a DealLens MoneyLensExpenseExport JSON/CSV or share a receipt directly into LensHub."
+                    body = "Import a DealLens MoneyLensExpenseExport JSON/CSV or share a receipt directly into DarrenHub."
                 )
             }
         } else {

@@ -3,10 +3,16 @@ package com.lenshub.data.repository
 import android.content.Context
 import com.lenshub.data.db.CachedReleaseDao
 import com.lenshub.data.db.CachedReleaseEntity
+import com.lenshub.data.network.DownloadCancelledException
+import com.lenshub.data.network.DownloadPausedException
 import com.lenshub.data.network.FetchReleaseOutcome
 import com.lenshub.data.network.GitHubReleaseClient
+import com.lenshub.data.network.MultiSourceReleaseClient
+import com.lenshub.data.network.ResumableDownloader
 import com.lenshub.domain.model.CachedApkInfo
 import com.lenshub.domain.model.DiscoveredGitHubApp
+import com.lenshub.domain.model.DownloadJobState
+import com.lenshub.domain.model.DownloadJobStatus
 import com.lenshub.domain.model.LensAppDescriptor
 import com.lenshub.domain.model.ReleaseAsset
 import com.lenshub.domain.model.ReleaseChannel
@@ -36,12 +42,15 @@ class ReleaseRepositoryImpl @Inject constructor(
     @ApplicationContext private val context: Context,
     private val dao: CachedReleaseDao,
     private val client: GitHubReleaseClient,
+    private val multiSourceClient: MultiSourceReleaseClient,
+    private val downloadCoordinator: DownloadStateCoordinator,
     private val settingsRepository: SettingsRepository
 ) : ReleaseRepository {
 
     private val json = Json { ignoreUnknownKeys = true }
     private val apkCacheRoot = File(context.filesDir, "apk_cache").apply { mkdirs() }
     private val concurrencyLimit = Semaphore(4)
+    private val resumableDownloader = ResumableDownloader()
 
     override fun observeReleases(): Flow<Map<String, ReleaseInfo>> =
         dao.observeAll().map { rows ->
@@ -61,7 +70,7 @@ class ReleaseRepositoryImpl @Inject constructor(
         val updatedCount = AtomicInteger(0)
         val lastError = AtomicReference<Throwable?>(null)
 
-        val targets = apps.filter { it.enabled && it.hasGitHubRepo }
+        val targets = apps.filter { it.enabled && it.hasRemoteSource }
         coroutineScope {
             targets.map { app ->
                 async(Dispatchers.IO) {
@@ -70,7 +79,7 @@ class ReleaseRepositoryImpl @Inject constructor(
                             val existing = dao.getByAppId(app.id)
                             val allowPre = settings.includePrereleases || app.channel == ReleaseChannel.PRERELEASE
                             when (
-                                val outcome = client.fetchLatestReleaseConditional(
+                                val outcome = multiSourceClient.fetchLatest(
                                     app = app,
                                     includePrereleases = allowPre,
                                     pat = pat,
@@ -119,13 +128,13 @@ class ReleaseRepositoryImpl @Inject constructor(
         if (settings.offlineOnlyMode) {
             return Result.failure(IllegalStateException("Offline-only mode is enabled in Settings."))
         }
-        if (!app.hasGitHubRepo) return Result.success(null)
+        if (!app.hasRemoteSource) return Result.success(null)
         val pat = settingsRepository.getGitHubPat()
         return runCatching {
             val existing = dao.getByAppId(app.id)
             val allowPre = settings.includePrereleases || app.channel == ReleaseChannel.PRERELEASE
             val result = when (
-                val outcome = client.fetchLatestReleaseConditional(
+                val outcome = multiSourceClient.fetchLatest(
                     app = app,
                     includePrereleases = allowPre,
                     pat = pat,
@@ -171,7 +180,7 @@ class ReleaseRepositoryImpl @Inject constructor(
         }
         val pat = settingsRepository.getGitHubPat()
         return runCatching {
-            val history = client.fetchReleaseHistory(app, limit, pat)
+            val history = multiSourceClient.fetchHistory(app, limit, pat)
             dao.getByAppId(app.id)?.let { existing ->
                 dao.upsert(existing.copy(historyJson = json.encodeToString(history)))
             }
@@ -190,12 +199,85 @@ class ReleaseRepositoryImpl @Inject constructor(
             return Result.failure(IllegalStateException("Offline-only mode is enabled in Settings."))
         }
         val pat = settingsRepository.getGitHubPat()
-        return runCatching {
-            val appDir = File(apkCacheRoot, sanitizeSegment(app.id)).apply { mkdirs() }
-            val destFile = File(appDir, sanitizeSegment(asset.name))
-            client.downloadAssetToFile(asset, destFile, pat, expectedSha256, onProgress)
-            pruneApkCache(app.id, keepCount = 2)
-            destFile
+        val useApiUrl = !pat.isNullOrBlank() && asset.apiAssetUrl.isNotBlank()
+        val startUrl = if (useApiUrl) asset.apiAssetUrl else asset.downloadUrl
+        val accept = if (useApiUrl) "application/octet-stream" else "*/*"
+        val jobId = "dl_${app.id}"
+        downloadCoordinator.clearSignals(app.id)
+        return withContext(Dispatchers.IO) {
+            runCatching {
+                resumableDownloader.pruneOrphanedParts(apkCacheRoot)
+                val appDir = File(apkCacheRoot, sanitizeSegment(app.id)).apply { mkdirs() }
+                val destFile = File(appDir, sanitizeSegment(asset.name))
+                downloadCoordinator.upsertJob(
+                    DownloadJobState(
+                        id = jobId,
+                        appId = app.id,
+                        fileName = asset.name,
+                        url = startUrl,
+                        totalBytes = asset.sizeBytes,
+                        status = DownloadJobStatus.DOWNLOADING,
+                        updatedAtMs = System.currentTimeMillis()
+                    )
+                )
+                try {
+                    resumableDownloader.download(
+                        urlStr = startUrl,
+                        destFile = destFile,
+                        accept = accept,
+                        pat = pat,
+                        expectedSha256 = expectedSha256,
+                        isPaused = { downloadCoordinator.isPaused(app.id) },
+                        isCancelled = { downloadCoordinator.isCancelled(app.id) },
+                        onProgress = { read, total, speed ->
+                            onProgress(read, total)
+                            kotlinx.coroutines.runBlocking {
+                                downloadCoordinator.upsertJob(
+                                    DownloadJobState(
+                                        id = jobId,
+                                        appId = app.id,
+                                        fileName = asset.name,
+                                        url = startUrl,
+                                        bytesRead = read,
+                                        totalBytes = total,
+                                        speedBytesPerSec = speed,
+                                        status = DownloadJobStatus.DOWNLOADING,
+                                        updatedAtMs = System.currentTimeMillis()
+                                    )
+                                )
+                            }
+                        }
+                    )
+                    downloadCoordinator.upsertJob(
+                        DownloadJobState(
+                            id = jobId,
+                            appId = app.id,
+                            fileName = asset.name,
+                            url = startUrl,
+                            bytesRead = destFile.length(),
+                            totalBytes = destFile.length(),
+                            status = DownloadJobStatus.COMPLETED,
+                            updatedAtMs = System.currentTimeMillis()
+                        )
+                    )
+                    pruneApkCache(app.id, keepCount = 2)
+                    destFile
+                } catch (p: DownloadPausedException) {
+                    val partial = File(destFile.parentFile, "${destFile.name}.part").length()
+                    downloadCoordinator.upsertJob(
+                        DownloadJobState(jobId, app.id, asset.name, startUrl, partial, asset.sizeBytes, 0L, DownloadJobStatus.PAUSED, "Paused — tap Resume", System.currentTimeMillis())
+                    )
+                    throw p
+                } catch (c: DownloadCancelledException) {
+                    downloadCoordinator.deleteJob(jobId)
+                    throw c
+                } catch (e: Exception) {
+                    downloadCoordinator.upsertJob(
+                        DownloadJobState(jobId, app.id, asset.name, startUrl, 0L, asset.sizeBytes, 0L, DownloadJobStatus.FAILED, e.message.orEmpty(), System.currentTimeMillis())
+                    )
+                    throw e
+                }
+            }
         }
     }
 

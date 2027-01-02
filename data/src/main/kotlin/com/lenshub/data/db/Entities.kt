@@ -23,7 +23,15 @@ data class AppOverrideEntity(
     val assetFilterRegex: String = "",
     val category: String = "CUSTOM",
     val altPackageNamesCsv: String = "",
-    val localApkHint: String = ""
+    val localApkHint: String = "",
+    val sourceType: String = "GITHUB_RELEASE",
+    val sourceHost: String = "gitlab.com",
+    val fallbackGithubRepo: String = "",
+    val pinnedCertSha256: String = "",
+    val isFavorite: Boolean = false,
+    val archiveBeforeUpdate: Boolean = false,
+    val lastPushedVersion: String = "",
+    val lastPushedAtMs: Long = 0L
 )
 
 @Entity(tableName = "cached_releases")
@@ -138,4 +146,30 @@ data class UpdateQueueEntity(
     val position: Int,
     val status: String,
     val errorMessage: String
+)
+
+@Entity(tableName = "saved_drivers")
+data class SavedDriverEntity(
+    @PrimaryKey val id: String,
+    val sourceId: String,
+    val tagName: String,
+    val fileName: String,
+    val sha256: String,
+    val savedUri: String,
+    val sizeBytes: Long,
+    val savedAtMs: Long
+)
+
+@Entity(tableName = "download_jobs")
+data class DownloadJobEntity(
+    @PrimaryKey val id: String,
+    val appId: String,
+    val fileName: String,
+    val url: String,
+    val bytesRead: Long,
+    val totalBytes: Long,
+    val speedBytesPerSec: Long,
+    val status: String,
+    val errorMessage: String,
+    val updatedAtMs: Long
 )

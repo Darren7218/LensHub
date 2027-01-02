@@ -9,6 +9,11 @@ import com.lenshub.domain.model.BackupExportAck
 import com.lenshub.domain.model.BridgedExpense
 import com.lenshub.domain.model.CachedApkInfo
 import com.lenshub.domain.model.DiscoveredGitHubApp
+import com.lenshub.domain.model.DownloadJobState
+import com.lenshub.domain.model.DriverReleaseItem
+import com.lenshub.domain.model.DriverSourceDescriptor
+import com.lenshub.domain.model.SavedDriverRecord
+import com.lenshub.domain.model.ReleaseSourceType
 import com.lenshub.domain.model.InstallProgressState
 import com.lenshub.domain.model.InstalledAppInfo
 import com.lenshub.domain.model.LanSyncState
@@ -37,6 +42,39 @@ interface AppRegistryRepository {
     suspend fun deleteCustomApp(appId: String)
     suspend fun updateAppRepo(appId: String, owner: String, repo: String)
     suspend fun updateAppChannelAndFilter(appId: String, channel: ReleaseChannel, assetFilterRegex: String)
+    suspend fun updateAppSource(
+        appId: String,
+        displayName: String,
+        sourceType: ReleaseSourceType,
+        sourceHost: String,
+        owner: String,
+        repo: String,
+        fallbackGithubRepo: String,
+        assetFilterRegex: String
+    )
+    suspend fun setFavorite(appId: String, favorite: Boolean)
+    suspend fun setPinnedCertSha256(appId: String, sha256: String)
+    suspend fun setArchiveBeforeUpdate(appId: String, archive: Boolean)
+    suspend fun recordWatchPush(appId: String, versionName: String, pushedAtMs: Long)
+}
+
+interface SavedDriverRepository {
+    fun observeSavedDrivers(): Flow<List<SavedDriverRecord>>
+    suspend fun recordSavedDriver(record: SavedDriverRecord)
+    suspend fun deleteSavedDriver(id: String)
+}
+
+interface DriverSourceClient {
+    suspend fun fetchLatestDrivers(sources: List<DriverSourceDescriptor>): Result<List<DriverReleaseItem>>
+    suspend fun downloadDriverToUri(item: DriverReleaseItem, treeUri: String): Result<SavedDriverRecord>
+}
+
+interface DownloadStateRepository {
+    fun observeJobs(): Flow<List<DownloadJobState>>
+    suspend fun upsertJob(job: DownloadJobState)
+    suspend fun deleteJob(id: String)
+    fun pauseDownload(appId: String)
+    fun cancelDownload(appId: String)
 }
 
 interface ReleaseRepository {
@@ -218,6 +256,9 @@ interface SettingsRepository {
     suspend fun setDynamicColor(enabled: Boolean)
     suspend fun setWatchAdbAddress(address: String)
     suspend fun setGitHubDiscoverOwner(owner: String)
+    suspend fun setWifiOnlyLargeDownloads(enabled: Boolean)
+    suspend fun setAutoBackupBeforeUpdate(enabled: Boolean)
+    suspend fun setDriversTree(uri: String?, displayName: String?)
     suspend fun setLastReleaseCheckMs(epochMs: Long)
     suspend fun saveGitHubPat(token: String)
     suspend fun clearGitHubPat()

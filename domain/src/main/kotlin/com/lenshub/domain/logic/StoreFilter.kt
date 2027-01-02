@@ -39,6 +39,7 @@ object StoreFilter {
             categoryMatch && quickMatch && queryMatch
         }.sortedWith(
             compareByDescending<AppSuiteItem> { it.hasUpdate }
+                .thenByDescending { it.descriptor.isFavorite }
                 .thenByDescending { it.installed.isInstalled }
                 .thenBy { it.descriptor.category.ordinal }
                 .thenBy { it.descriptor.displayName.lowercase(Locale.ROOT) }

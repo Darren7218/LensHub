@@ -8,6 +8,7 @@ import com.lenshub.domain.model.BackupFormatKind
 import com.lenshub.domain.model.BuiltInSuite
 import com.lenshub.domain.model.LensAppDescriptor
 import com.lenshub.domain.model.ReleaseChannel
+import com.lenshub.domain.model.ReleaseSourceType
 import com.lenshub.domain.repository.AppRegistryRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -49,12 +50,64 @@ class AppRegistryRepositoryImpl @Inject constructor(
         dao.upsert(updated.toEntity(isBuiltIn = BuiltInSuite.byId(appId) != null))
     }
 
+    override suspend fun updateAppSource(
+        appId: String,
+        displayName: String,
+        sourceType: ReleaseSourceType,
+        sourceHost: String,
+        owner: String,
+        repo: String,
+        fallbackGithubRepo: String,
+        assetFilterRegex: String
+    ) {
+        val current = dao.getById(appId)?.toDomain()
+            ?: BuiltInSuite.byId(appId)
+            ?: return
+        val updated = current.copy(
+            displayName = displayName.trim().ifBlank { current.displayName },
+            sourceType = sourceType,
+            sourceHost = sourceHost.trim().ifBlank { "gitlab.com" },
+            githubOwner = owner.trim(),
+            githubRepo = repo.trim(),
+            fallbackGithubRepo = fallbackGithubRepo.trim(),
+            assetFilterRegex = assetFilterRegex.trim()
+        )
+        dao.upsert(updated.toEntity(isBuiltIn = BuiltInSuite.byId(appId) != null))
+    }
+
+    override suspend fun setFavorite(appId: String, favorite: Boolean) {
+        val current = resolveCurrent(appId) ?: return
+        dao.upsert(current.copy(isFavorite = favorite).toEntity(isBuiltIn = BuiltInSuite.byId(appId) != null))
+    }
+
+    override suspend fun setPinnedCertSha256(appId: String, sha256: String) {
+        val current = resolveCurrent(appId) ?: return
+        dao.upsert(current.copy(pinnedCertSha256 = sha256.trim().lowercase()).toEntity(isBuiltIn = BuiltInSuite.byId(appId) != null))
+    }
+
+    override suspend fun setArchiveBeforeUpdate(appId: String, archive: Boolean) {
+        val current = resolveCurrent(appId) ?: return
+        dao.upsert(current.copy(archiveBeforeUpdate = archive).toEntity(isBuiltIn = BuiltInSuite.byId(appId) != null))
+    }
+
+    override suspend fun recordWatchPush(appId: String, versionName: String, pushedAtMs: Long) {
+        val current = resolveCurrent(appId) ?: return
+        dao.upsert(
+            current.copy(lastPushedVersion = versionName, lastPushedAtMs = pushedAtMs)
+                .toEntity(isBuiltIn = BuiltInSuite.byId(appId) != null)
+        )
+    }
+
+    private suspend fun resolveCurrent(appId: String): LensAppDescriptor? =
+        dao.getById(appId)?.toDomain() ?: BuiltInSuite.byId(appId)
+
     private fun mergeSuite(overrides: List<AppOverrideEntity>): List<LensAppDescriptor> {
         val overrideMap = overrides.associateBy { it.id }
         val builtIns = BuiltInSuite.apps.map { base ->
             val ov = overrideMap[base.id]
             if (ov != null) {
                 base.copy(
+                    displayName = ov.displayName.ifBlank { base.displayName },
                     githubOwner = ov.githubOwner,
                     githubRepo = ov.githubRepo,
                     enabled = ov.enabled,
@@ -62,7 +115,15 @@ class AppRegistryRepositoryImpl @Inject constructor(
                     assetFilterRegex = ov.assetFilterRegex,
                     category = base.category,
                     altPackageNames = base.altPackageNames,
-                    localApkHint = base.localApkHint
+                    localApkHint = base.localApkHint,
+                    sourceType = runCatching { ReleaseSourceType.valueOf(ov.sourceType) }.getOrDefault(base.sourceType),
+                    sourceHost = ov.sourceHost.ifBlank { base.sourceHost },
+                    fallbackGithubRepo = ov.fallbackGithubRepo.ifBlank { base.fallbackGithubRepo },
+                    pinnedCertSha256 = ov.pinnedCertSha256,
+                    isFavorite = ov.isFavorite,
+                    archiveBeforeUpdate = ov.archiveBeforeUpdate,
+                    lastPushedVersion = ov.lastPushedVersion,
+                    lastPushedAtMs = ov.lastPushedAtMs
                 )
             } else {
                 base
@@ -92,7 +153,15 @@ class AppRegistryRepositoryImpl @Inject constructor(
         assetFilterRegex = assetFilterRegex,
         category = runCatching { AppCategory.valueOf(category) }.getOrDefault(AppCategory.CUSTOM),
         altPackageNames = altPackageNamesCsv.split(',').map { it.trim() }.filter { it.isNotBlank() },
-        localApkHint = localApkHint
+        localApkHint = localApkHint,
+        sourceType = runCatching { ReleaseSourceType.valueOf(sourceType) }.getOrDefault(ReleaseSourceType.GITHUB_RELEASE),
+        sourceHost = sourceHost.ifBlank { "gitlab.com" },
+        fallbackGithubRepo = fallbackGithubRepo,
+        pinnedCertSha256 = pinnedCertSha256,
+        isFavorite = isFavorite,
+        archiveBeforeUpdate = archiveBeforeUpdate,
+        lastPushedVersion = lastPushedVersion,
+        lastPushedAtMs = lastPushedAtMs
     )
 
     private fun LensAppDescriptor.toEntity(isBuiltIn: Boolean): AppOverrideEntity = AppOverrideEntity(
@@ -113,6 +182,14 @@ class AppRegistryRepositoryImpl @Inject constructor(
         assetFilterRegex = assetFilterRegex,
         category = category.name,
         altPackageNamesCsv = altPackageNames.joinToString(","),
-        localApkHint = localApkHint
+        localApkHint = localApkHint,
+        sourceType = sourceType.name,
+        sourceHost = sourceHost,
+        fallbackGithubRepo = fallbackGithubRepo,
+        pinnedCertSha256 = pinnedCertSha256,
+        isFavorite = isFavorite,
+        archiveBeforeUpdate = archiveBeforeUpdate,
+        lastPushedVersion = lastPushedVersion,
+        lastPushedAtMs = lastPushedAtMs
     )
 }

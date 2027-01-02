@@ -114,7 +114,7 @@ fun UpdatesScreen(
                         "The downloaded APK (${installState.assetName}) is signed with a different key than the installed app. Android will block updating in place until the old app is uninstalled."
                     )
                     Text(
-                        "Back up the app's data into LensVault before uninstalling.",
+                        "Back up the app's data into your Vault before uninstalling.",
                         style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold)
                     )
                     Text(
@@ -273,7 +273,7 @@ fun UpdatesScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "LensHub keeps the last 2 verified downloads so you can reinstall or roll back quickly.",
+                        "DarrenHub keeps the last 2 verified downloads so you can reinstall or roll back quickly.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -400,7 +400,7 @@ fun UpdatesScreen(
                                 color = MaterialTheme.colorScheme.onTertiaryContainer
                             )
                             Text(
-                                "Grant 'Install unknown apps' to LensHub for 1-tap sideload updates.",
+                                "Grant 'Install unknown apps' to DarrenHub for 1-tap sideload updates.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.85f)
                             )

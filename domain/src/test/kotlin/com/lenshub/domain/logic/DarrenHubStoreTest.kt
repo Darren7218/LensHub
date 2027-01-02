@@ -141,8 +141,9 @@ class DarrenHubStoreTest {
     @Test
     fun droidDeckSelectsStandardApkAndMatchesAllSpoofedPackages() {
         val dd = BuiltInSuite.byId("droiddeck")!!
-        assertEquals("Darren7218", dd.githubOwner)
+        assertEquals("droiddeck", dd.githubOwner)
         assertEquals("DroidDeck", dd.githubRepo)
+        assertEquals("Darren7218/DroidDeck", dd.fallbackGithubRepo)
         assertEquals(AppCategory.GAMING, dd.category)
         assertTrue(dd.matchesPackage("com.droiddeck.launcher"))
         assertTrue(dd.matchesPackage("com.antutu.benchmark.full"))

@@ -46,7 +46,7 @@ object NotificationHelper {
             "Suite Updates",
             NotificationManager.IMPORTANCE_DEFAULT
         ).apply {
-            description = "Notifications when newer *Lens GitHub Releases are available"
+            description = "Notifications when newer DarrenHub app releases are available"
         }
         val backups = NotificationChannel(
             CHANNEL_BACKUPS,
@@ -130,7 +130,7 @@ class UpdateCheckWorker @AssistedInject constructor(
                 context = applicationContext,
                 channelId = NotificationHelper.CHANNEL_UPDATES,
                 notificationId = 4101,
-                title = "${updatableNames.size} *Lens update${if (updatableNames.size == 1) "" else "s"} available",
+                title = "${updatableNames.size} app update${if (updatableNames.size == 1) "" else "s"} available",
                 body = updatableNames.joinToString(" · ")
             )
         }

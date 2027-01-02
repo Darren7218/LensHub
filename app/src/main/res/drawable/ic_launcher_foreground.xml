@@ -4,26 +4,24 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Outer lens ring -->
+    <!-- Top-left Hub Tile (Ivory) -->
     <path
-        android:fillColor="#D5E8D8"
-        android:fillType="evenOdd"
-        android:pathData="M54,28 A26,26 0 1,0 54,80 A26,26 0 1,0 54,28 Z M54,37 A17,17 0 1,0 54,71 A17,17 0 1,0 54,37 Z" />
-    <!-- Center hub -->
+        android:fillColor="#F5FAF6"
+        android:pathData="M30,27 L46,27 A5,5 0 0,1 51,32 L51,48 A5,5 0 0,1 46,53 L30,53 A5,5 0 0,1 25,48 L25,32 A5,5 0 0,1 30,27 Z" />
+    <!-- Top-right Store Accent Tile (Warm Amber) -->
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M54,45 A9,9 0 1,0 54,63 A9,9 0 1,0 54,45 Z" />
-    <!-- Cardinal suite satellite dots -->
+        android:fillColor="#F2C57C"
+        android:pathData="M62,27 L78,27 A5,5 0 0,1 83,32 L83,48 A5,5 0 0,1 78,53 L62,53 A5,5 0 0,1 57,48 L57,32 A5,5 0 0,1 62,27 Z" />
+    <!-- Bottom-left Tile (Soft Mint) -->
     <path
-        android:fillColor="#F6DFC6"
-        android:pathData="M54,19 A4,4 0 1,0 54,27 A4,4 0 1,0 54,19 Z" />
+        android:fillColor="#9FD3B1"
+        android:pathData="M30,59 L46,59 A5,5 0 0,1 51,64 L51,78 A5,5 0 0,1 46,83 L30,83 A5,5 0 0,1 25,78 L25,64 A5,5 0 0,1 30,59 Z" />
+    <!-- Bottom-right Hub Tile (Ivory) -->
     <path
-        android:fillColor="#F6DFC6"
-        android:pathData="M85,50 A4,4 0 1,0 85,58 A4,4 0 1,0 85,50 Z" />
+        android:fillColor="#F5FAF6"
+        android:pathData="M62,59 L78,59 A5,5 0 0,1 83,64 L83,78 A5,5 0 0,1 78,83 L62,83 A5,5 0 0,1 57,78 L57,64 A5,5 0 0,1 62,59 Z" />
+    <!-- Subtle download arrow notch inside Amber tile -->
     <path
-        android:fillColor="#F6DFC6"
-        android:pathData="M54,81 A4,4 0 1,0 54,89 A4,4 0 1,0 54,81 Z" />
-    <path
-        android:fillColor="#F6DFC6"
-        android:pathData="M23,50 A4,4 0 1,0 23,58 A4,4 0 1,0 23,50 Z" />
+        android:fillColor="#173427"
+        android:pathData="M68,34 L72,34 L72,40 L75.5,40 L70,46.5 L64.5,40 L68,40 Z" />
 </vector>

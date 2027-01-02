@@ -204,3 +204,27 @@ interface UpdateQueueDao {
         if (items.isNotEmpty()) insertAll(items)
     }
 }
+
+@Dao
+interface SavedDriverDao {
+    @Query("SELECT * FROM saved_drivers ORDER BY savedAtMs DESC")
+    fun observeAll(): Flow<List<SavedDriverEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: SavedDriverEntity)
+
+    @Query("DELETE FROM saved_drivers WHERE id = :id")
+    suspend fun delete(id: String)
+}
+
+@Dao
+interface DownloadJobDao {
+    @Query("SELECT * FROM download_jobs ORDER BY updatedAtMs DESC")
+    fun observeAll(): Flow<List<DownloadJobEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: DownloadJobEntity)
+
+    @Query("DELETE FROM download_jobs WHERE id = :id")
+    suspend fun delete(id: String)
+}

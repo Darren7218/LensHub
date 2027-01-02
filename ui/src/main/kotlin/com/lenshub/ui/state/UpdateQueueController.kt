@@ -91,10 +91,12 @@ class UpdateQueueController @Inject constructor(
                             queueRepository.updateItem(failed)
                             return@withPermit failed
                         }
-                        val mismatch = installed.isInstalled &&
-                            !installed.signingCertSha256.isNullOrBlank() &&
+                        val expectedSig = item.descriptor.pinnedCertSha256.ifBlank {
+                            if (installed.isInstalled) installed.signingCertSha256.orEmpty() else ""
+                        }
+                        val mismatch = expectedSig.isNotBlank() &&
                             !archive.signingCertSha256.isNullOrBlank() &&
-                            !installed.signingCertSha256.equals(archive.signingCertSha256, ignoreCase = true)
+                            !expectedSig.equals(archive.signingCertSha256, ignoreCase = true)
                         val ready = row.copy(
                             apkPath = file.absolutePath,
                             sha256 = expectedSha.orEmpty(),

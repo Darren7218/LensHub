@@ -1,4 +1,4 @@
-name: LensHub CI
+name: DarrenHub CI
 
 on:
   push:
@@ -37,7 +37,7 @@ jobs:
       - name: Upload release APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: lenshub-release-apk
+          name: darrenhub-release-apk
           path: |
             app/build/outputs/apk/release/*.apk
             app/build/outputs/apk/release/SHA256SUMS.txt

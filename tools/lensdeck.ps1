@@ -20,7 +20,7 @@
 #>
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('status', 'build', 'push', 'pull-vault', 'verify', 'inspect', 'unpack', 'sign-studio', 'release', 'adb-watch')]
+    [ValidateSet('status', 'build', 'push', 'pull-vault', 'catalog-pull', 'mirror-droiddeck', 'verify', 'inspect', 'unpack', 'sign-studio', 'release', 'adb-watch')]
     [string]$Command = 'status',
 
     [Parameter(Position = 1)]
@@ -122,7 +122,7 @@ function Invoke-LanRequest([string]$Uri, [string]$Method = 'Get', [hashtable]$He
 
 switch ($Command) {
     'status' {
-        Write-Host '=== *Lens Suite Status (LensDeck v2) ===' -ForegroundColor Cyan
+        Write-Host '=== DarrenHub Suite Status (LensDeck v3) ===' -ForegroundColor Cyan
         foreach ($entry in $SuiteRepos.GetEnumerator() | Sort-Object Name) {
             $path = $entry.Value
             if (-not (Test-Path $path)) {
@@ -300,7 +300,7 @@ switch ($Command) {
         $appId = if ($Target) { $Target.ToLowerInvariant() } else { 'lan_pushed' }
         $uri = "$($PhoneUrl.TrimEnd('/'))/api/apk/push?appId=$([uri]::EscapeDataString($appId))&file=$([uri]::EscapeDataString($fileName))"
         $bytes = [System.IO.File]::ReadAllBytes($fileToPush)
-        $resp = Invoke-LanRequest -Uri $uri -Method 'Post' -Headers @{ 'X-LensHub-Pin' = $Pin; 'X-Sha256' = $sha } -Body $bytes
+        $resp = Invoke-LanRequest -Uri $uri -Method 'Post' -Headers @{ 'X-DarrenHub-Pin' = $Pin; 'X-Sha256' = $sha } -Body $bytes
         Write-Host "Pushed $fileName -> SHA $sha" -ForegroundColor Green
         Write-Output $resp
     }
@@ -311,8 +311,57 @@ switch ($Command) {
         $stamp = Get-Date -Format 'yyyy-MM-dd_HHmm'
         $dest = Join-Path $OutDir "LensHub-vault-$stamp.lensbundle"
         $uri = "$($PhoneUrl.TrimEnd('/'))/api/vault/latest.lensbundle"
-        Invoke-LanRequest -Uri $uri -Headers @{ 'X-LensHub-Pin' = $Pin } -OutFile $dest | Out-Null
+        Invoke-LanRequest -Uri $uri -Headers @{ 'X-DarrenHub-Pin' = $Pin } -OutFile $dest | Out-Null
         Write-Host "Saved latest bundle to $dest" -ForegroundColor Green
+    }
+
+    'catalog-pull' {
+        if (-not $PhoneUrl -or -not $Pin) { throw 'Provide -PhoneUrl and -Pin from DarrenHub Settings -> Local Wi-Fi Sync.' }
+        New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
+        $dest = Join-Path $OutDir "darrenhub-catalog-$(Get-Date -Format 'yyyy-MM-dd').json"
+        $uri = "$($PhoneUrl.TrimEnd('/'))/api/catalog"
+        Invoke-LanRequest -Uri $uri -Headers @{ 'X-DarrenHub-Pin' = $Pin } -OutFile $dest | Out-Null
+        Write-Host "Saved catalog export to $dest" -ForegroundColor Green
+    }
+
+    'mirror-droiddeck' {
+        $gl = Invoke-RestMethod -Uri 'https://gitlab.com/api/v4/projects/droiddeck%2FDroidDeck/releases?per_page=1' -TimeoutSec 20
+        if (-not $gl -or $gl.Count -eq 0) { throw 'No GitLab releases found.' }
+        $rel = $gl[0]
+        $tag = $rel.tag_name
+        $existing = gh release view $tag -R Darren7218/DroidDeck --json tagName 2>$null
+        if ($LASTEXITCODE -eq 0 -and $existing) {
+            Write-Host "Darren7218/DroidDeck already mirrors tag $tag." -ForegroundColor Green
+            return
+        }
+        $tmp = Join-Path $env:TEMP "droiddeck_mirror_$tag"
+        New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+        try {
+            $files = @()
+            foreach ($link in $rel.assets.links) {
+                $dest = Join-Path $tmp $link.name
+                Write-Host "Downloading $($link.name)..."
+                & curl.exe -fsSL -o $dest $link.direct_asset_url
+                if ($LASTEXITCODE -ne 0) { throw "Download failed for $($link.name)" }
+                $files += $dest
+            }
+            $sumsPath = Join-Path $tmp 'SHA256SUMS.txt'
+            if (Test-Path $sumsPath) {
+                foreach ($line in (Get-Content $sumsPath)) {
+                    if ($line -match '^\s*([0-9a-fA-F]{64})\s+\*?(.+?)\s*$') {
+                        $f = Join-Path $tmp $Matches[2]
+                        if (Test-Path $f) {
+                            $act = (Get-FileHash $f -Algorithm SHA256).Hash.ToLowerInvariant()
+                            if ($act -ne $Matches[1].ToLowerInvariant()) { throw "SHA-256 mismatch for $($Matches[2])!" }
+                        }
+                    }
+                }
+            }
+            gh release create $tag @files -R Darren7218/DroidDeck --title "DroidDeck $tag" --notes "Mirrored from https://gitlab.com/droiddeck/DroidDeck/-/releases/$tag" --target main
+            Write-Host "Mirrored DroidDeck $tag -> Darren7218/DroidDeck" -ForegroundColor Green
+        } finally {
+            Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
+        }
     }
 
     'adb-watch' {
